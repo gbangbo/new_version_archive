@@ -138,6 +138,9 @@ export class TypeDocModalComponent implements OnDestroy {
             etat_localite: [''],
             etat_personnel: [''],
             etat_engagement: [''],
+            // Un type de document peut être un courrier : le module GEC s'appuie
+            // dessus pour savoir ce qui entre dans la boîte à lettres.
+            is_courriers: [false],
             sort_conserver: [''],
             sort_detruire: [''],
             uid: [''],
@@ -233,6 +236,8 @@ export class TypeDocModalComponent implements OnDestroy {
             "etat_type_docs": this.formDataTypeDoc.value.etat_type_docs ? 1 : 0,
             "etat_localite": this.formDataTypeDoc.value.etat_localite ? 1 : 0,
             "etat_personnel": this.formDataTypeDoc.value.etat_personnel ? 1 : 0,
+            // Booléen et non 0/1 : c'est ce que déclare le point d'entrée.
+            "is_courriers": !!this.formDataTypeDoc.value.is_courriers,
             "proprietes_docs": this.dataLigneFields.map((d: any) => {
                 return {
                     ...d,

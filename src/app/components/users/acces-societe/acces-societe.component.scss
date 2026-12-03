@@ -1,0 +1,663 @@
+// ══ ACCÈS SOCIÉTÉ ═══════════════════════════════════════════════════════════
+// Deux volets côte à côte : les comptes à gauche, les sociétés à droite.
+// Le dessin reprend volontairement celui de « Rôle & menus » (roles-menu) :
+// les deux écrans attribuent des droits et doivent se lire de la même façon.
+
+.as {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  min-height: 560px;
+}
+
+// ── Volets ─────────────────────────────────────────────────
+.as-comptes {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #EEF2F7;
+  background: #FAFBFC;
+}
+
+.as-societes {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.as-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 12px;
+  flex-shrink: 0;
+}
+
+.as-pane-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-pane-count {
+  flex-shrink: 0;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+// ── Recherche ──────────────────────────────────────────────
+.as-search {
+  position: relative;
+  margin: 0 18px 12px;
+  flex-shrink: 0;
+
+  i {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: #94A3B8;
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px 0 32px;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+    color: #1E293B;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &::placeholder { color: #C0CAD6; }
+
+    &:focus {
+      border-color: rgba(0, 54, 110, 0.7);
+      box-shadow: 0 0 0 3px rgba(0, 54, 110, 0.1);
+    }
+  }
+}
+
+// ── Liste des comptes ──────────────────────────────────────
+.as-comptes-list {
+  flex: 1;
+  min-height: 0;
+  max-height: 560px;
+  overflow-y: auto;
+  padding: 0 10px 14px;
+
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+
+  &::-webkit-scrollbar { width: 8px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+.as-compte {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  margin-bottom: 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover:not(.active) { background: #F1F5F9; }
+
+  &.inactif { opacity: 0.62; }
+
+  &.active {
+    background: #fff;
+    border-color: rgba(0, 54, 110, 0.25);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+
+    .as-compte-nom { color: rgba(0, 54, 110); }
+    .as-compte-caret { color: rgba(0, 54, 110); opacity: 1; }
+    .as-compte-avatar { background: rgba(0, 54, 110); color: #fff; }
+  }
+}
+
+.as-compte-avatar {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #E2E8F0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.as-compte-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.as-compte-nom {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-compte-sous {
+  font-size: 11px;
+  color: #94A3B8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-compte-caret {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: #CBD5E1;
+  opacity: 0.6;
+}
+
+// ── Invite quand aucun compte n'est choisi ─────────────────
+.as-invite {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px;
+  color: #94A3B8;
+  text-align: center;
+
+  i { font-size: 30px; color: #CBD5E1; }
+  p { margin: 0; font-size: 13px; max-width: 340px; }
+}
+
+// ── Liste des sociétés ─────────────────────────────────────
+// Hauteur bornée : au-delà, la liste défile plutôt que d'étirer la page.
+.as-liste {
+  flex: 1;
+  min-height: 0;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-bottom: 10px;
+
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+
+  &::-webkit-scrollbar { width: 8px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+.as-ligne {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 18px;
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:hover { background: #F8FAFC; }
+
+  &.inactif { opacity: 0.55; }
+}
+
+// Case à cocher dessinée : trois états, dont le partiel pour la ligne chapeau
+// quand une partie seulement des sociétés est retenue.
+.as-case {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 5px;
+  background: #fff;
+  color: #fff;
+  font-size: 9px;
+  transition: all 0.12s;
+
+  &.on {
+    border-color: rgba(0, 54, 110);
+    background: rgba(0, 54, 110);
+  }
+
+  &.partiel {
+    border-color: rgba(0, 54, 110);
+    background: rgba(0, 54, 110, 0.15);
+    color: rgba(0, 54, 110);
+  }
+}
+
+// Un parent se distingue de ses filiales par la graisse, comme dans l'écran
+// Entité ▸ Société.
+.as-ligne.parent .as-titre {
+  font-weight: 600;
+  color: rgba(0, 54, 110);
+}
+
+.as-caret {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #94A3B8;
+  font-size: 10px;
+  cursor: pointer;
+
+  &:hover { background: #E2E8F0; color: #475569; }
+
+  i {
+    transition: transform 0.18s;
+
+    &.replie { transform: rotate(-90deg); }
+  }
+}
+
+.as-caret-vide {
+  visibility: hidden;
+}
+
+// Coche la maison mère et toutes ses filiales d'un seul geste. Discret au
+// repos : la case de la ligne reste l'action principale.
+.as-branche {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #E2E8F0;
+  border-radius: 7px;
+  background: #fff;
+  color: #94A3B8;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+
+  &:hover {
+    border-color: rgba(0, 54, 110, 0.4);
+    color: rgba(0, 54, 110);
+  }
+}
+
+.as-ligne:hover .as-branche { opacity: 1; }
+
+.as-societe-logo {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 12px;
+}
+
+.as-titre {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: #1E293B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-code {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+// ── Ligne chapeau ──────────────────────────────────────────
+.as-racine {
+  border-bottom: 1px solid #F1F5F9;
+  margin-bottom: 4px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.as-titre-racine {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: rgba(0, 54, 110);
+}
+
+.as-badge-inactif {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #94A3B8;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+// ── Pied d'enregistrement ──────────────────────────────────
+.as-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid #EEF2F7;
+  background: #FAFBFC;
+  flex-shrink: 0;
+}
+
+.as-footer-etat {
+  flex: 1;
+  font-size: 12.5px;
+  color: #94A3B8;
+
+  i { margin-right: 5px; }
+
+  &.modifie {
+    color: #B45309;
+    font-weight: 600;
+  }
+}
+
+.as-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
+}
+
+.as-btn-cancel {
+  background: #F1F5F9;
+  color: #475569;
+
+  &:hover:not(:disabled) { background: #E2E8F0; }
+}
+
+.as-btn-confirm {
+  background: rgba(0, 54, 110);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 54, 110, 0.25);
+
+  &:hover:not(:disabled) { background: #003a75; }
+}
+
+// ── États ──────────────────────────────────────────────────
+.as-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 30px;
+  color: #94A3B8;
+  font-size: 12.5px;
+}
+
+.as-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #E2E8F0;
+  border-top-color: rgba(0, 54, 110);
+  border-radius: 50%;
+  animation: as-spin 0.7s linear infinite;
+}
+
+@keyframes as-spin {
+  to { transform: rotate(360deg); }
+}
+
+.as-vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 20px;
+  color: #CBD5E1;
+  font-size: 12.5px;
+}
+
+// ── Bandeau d'erreur ───────────────────────────────────────
+.as-erreur {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px;
+  border-bottom: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 12.5px;
+
+  span { flex: 1; }
+}
+
+.as-erreur-fermer {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #B91C1C;
+  cursor: pointer;
+
+  &:hover { background: rgba(185, 28, 28, 0.1); }
+}
+
+// ── Mobile : les volets s'empilent ─────────────────────────
+// (Tailwind est configuré en max-width : `lg:` vaut ≤ 991px.)
+@media (max-width: 991px) {
+  .as { grid-template-columns: 1fr; min-height: 0; }
+
+  .as-comptes {
+    border-right: none;
+    border-bottom: 1px solid #EEF2F7;
+  }
+
+  .as-comptes-list { max-height: 260px; }
+}
+
+// ══ ONGLETS ═════════════════════════════════════════
+// L'habillage vient de `.tab-links.nav-steps` dans styles.scss : c'est la
+// meme bascule que Role / Compte, on ne la redessine pas ici. Seule la mise
+// en ligne est verrouillee : le gabarit autorise le retour a la ligne, et les
+// deux onglets doivent rester cote a cote.
+
+.bg-navbar.tabs {
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+.tab-links.nav-steps {
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  width: auto !important;
+  margin: 0 0 14px !important;
+
+  > li {
+    display: inline-flex !important;
+    align-items: center;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+// ══ LISTE DES ACCES DEJA ACCORDES ══════════════════════════
+
+.as-attribues {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+}
+
+.as-attribues-liste {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 62vh;
+  padding: 4px 0 10px;
+}
+
+// Un compte et, dessous, ce qui lui est ouvert.
+.as-attr-bloc {
+  margin: 0 14px 12px;
+  border: 1px solid #EEF2F7;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.as-attr-compte {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #FBFCFE;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.as-attr-modifier {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 54, 110, .18);
+  background: #fff;
+  color: rgba(0, 54, 110);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .18s ease;
+
+  &:hover { background: rgba(0, 54, 110); color: #fff; }
+
+  i { font-size: 10px; }
+}
+
+.as-attr-service {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #F8FAFC;
+
+  &:last-child { border-bottom: none; }
+
+  &:hover { background: #F8FAFC; }
+
+  .as-titre { flex: 1; }
+}
+
+// La societe situe un libelle qui, seul, serait ambigu d'une societe a l'autre.
+.as-attr-societe {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #94A3B8;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+
+  i { font-size: 9px; }
+}
+
+.as-retirer {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: rgba(185, 28, 28, .08);
+  color: #B91C1C;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .18s ease;
+
+  &:hover:not(:disabled) { background: #B91C1C; color: #fff; }
+
+  &:disabled { opacity: .6; cursor: default; }
+}
+
+.as-refresh {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #E8EEF6;
+  border-radius: 8px;
+  background: #fff;
+  color: rgba(0, 54, 110);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .18s ease;
+
+  &:hover:not(:disabled) { background: rgba(0, 54, 110, .08); }
+
+  &:disabled { opacity: .6; cursor: default; }
+}

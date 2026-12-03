@@ -355,6 +355,17 @@ export const content: Routes = [
         }
     },
     {
+        // Pas de `routeGuardService` ici : changer de société n'est pas une
+        // entrée du menu du rôle, et tout compte connecté doit pouvoir y venir.
+        path: 'changer-societe',
+        canActivate: [AdminGuard],
+        loadChildren: () => import('../../components/changer-societe/changer-societe.routes')
+            .then(r => r.changerSociete),
+        data: {
+            breadcrumb: "Changer de société"
+        }
+    },
+    {
         path: 'importer',
         canActivate:[AdminGuard, routeGuardService],
         loadChildren: () => import('../../components/importer/importer.routes').then(r => r.importerRoutes),

@@ -19,8 +19,10 @@
                 </div>
             </li>
         } @empty {
-            <li>
-                There are no notifications.
+            <li class="notification-empty">
+                <app-svg-icon [icon]="'notification'"></app-svg-icon>
+                <p class="notification-empty-title">Aucune notification</p>
+                <span class="notification-empty-text">Vous serez alerté ici des nouveaux événements.</span>
             </li>
         }
     </ul>

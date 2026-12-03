@@ -1,0 +1,93 @@
+<div class="container main-setting">
+    <div class="grid grid-cols-12 card-gap">
+        <div class="col-span-12">
+            <app-card [border]="true" [padding]="false">
+
+                <div class="cs-erreur" *ngIf="erreur">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span>{{ erreur }}</span>
+                    <button type="button" class="cs-erreur-fermer" (click)="erreur = ''">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="cs">
+
+                    <div class="cs-head">
+                        <span class="cs-titre">Mes sociétés</span>
+                        <span class="cs-count">{{ societesFiltrees.length }}</span>
+                        <span class="cs-active" *ngIf="societeActive">
+                            <i class="fa-solid fa-circle-check"></i>
+                            Vous travaillez sur « {{ societeActive.raison }} »
+                        </span>
+                    </div>
+
+                    <div class="cs-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" placeholder="Rechercher une société..."
+                               [(ngModel)]="recherche" (ngModelChange)="filtrer()">
+                    </div>
+
+                    <div class="cs-liste">
+                        <div class="cs-skeleton" *ngIf="isloading">
+                            <span class="cs-spinner"></span> Chargement de vos sociétés…
+                        </div>
+
+                        <ng-container *ngIf="!isloading">
+                            <button type="button" class="cs-carte"
+                                    *ngFor="let s of societesFiltrees"
+                                    [class.choisie]="estChoisie(s)"
+                                    [class.active]="s.active"
+                                    (click)="choisir(s)">
+
+                                <span class="cs-case" [class.on]="estChoisie(s)">
+                                    <i class="fa-solid fa-check" *ngIf="estChoisie(s)"></i>
+                                </span>
+
+                                <span class="cs-logo">
+                                    <img *ngIf="s.logo" [src]="s.logo" [alt]="s.raison"
+                                         (error)="logoCasse(s)">
+                                    <span *ngIf="!s.logo">{{ initiales(s.raison) }}</span>
+                                </span>
+
+                                <span class="cs-texte">
+                                    <span class="cs-raison">{{ s.raison }}</span>
+                                    <span class="cs-sous" *ngIf="s.code || s.localisation">
+                                        {{ s.code }}<ng-container *ngIf="s.code && s.localisation"> · </ng-container>{{ s.localisation }}
+                                    </span>
+                                </span>
+
+                                <span class="cs-badge" *ngIf="s.active">Société active</span>
+                            </button>
+
+                            <div class="cs-vide" *ngIf="!societesFiltrees.length">
+                                <app-feather-icon [icon]="'inbox'"></app-feather-icon>
+                                <span>{{ recherche ? 'Aucun résultat'
+                                    : 'Aucune société accessible avec ce compte' }}</span>
+                            </div>
+                        </ng-container>
+                    </div>
+
+                    <div class="cs-footer">
+                        <span class="cs-footer-etat" [class.modifie]="changement">
+                            <ng-container *ngIf="changement; else surPlace">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                Société sélectionnée différente de la société active
+                            </ng-container>
+                            <ng-template #surPlace>
+                                <i class="fa-solid fa-circle-check"></i> Société active sélectionnée
+                            </ng-template>
+                        </span>
+
+                        <button type="button" class="cs-btn" disabled
+                                nz-tooltip
+                                nzTooltipTitle="La bascule attend son point d'entrée côté serveur">
+                            <i class="fa-solid fa-right-left"></i> Basculer
+                        </button>
+                    </div>
+                </div>
+
+            </app-card>
+        </div>
+    </div>
+</div>

@@ -9,6 +9,8 @@ import {CarrierePersonnelComponent} from "./carriere-personnel/carriere-personne
 import {FonctionPosteComponent} from "./fonction-poste/fonction-poste.component";
 import {NominationComponent} from "./nomination/nomination.component";
 import {RolesMenuComponent} from "./roles-menu/roles-menu.component";
+import {AccesSocieteComponent} from "./acces-societe/acces-societe.component";
+import {AccesServicesComponent} from "./acces-services/acces-services.component";
 
 export const users: Routes = [
     {
@@ -65,6 +67,22 @@ export const users: Routes = [
         data: {
             title: 'Fonction',
             breadcrumb: 'Fonction'
+        }
+    },
+    {
+        path: 'acces-societe',
+        component: AccesSocieteComponent,
+        data: {
+            title: 'Accès société',
+            breadcrumb: 'Accès société'
+        }
+    },
+    {
+        path: 'acces-services',
+        component: AccesServicesComponent,
+        data: {
+            title: 'Accès services',
+            breadcrumb: 'Accès services'
         }
     },
     {

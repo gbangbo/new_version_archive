@@ -246,6 +246,12 @@
                                         <span class="form-label mb-0">Ajouter les articles ?</span>
                                     </label>
                                 </div>
+                                <div class="col-span-6">
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <nz-switch formControlName="is_courriers"></nz-switch>
+                                        <span class="form-label mb-0">C'est un courrier ?</span>
+                                    </label>
+                                </div>
 
                             </form>
                         </div>
@@ -422,6 +428,15 @@
                                         <div class="resume-value">
                                             <nz-tag [nzColor]="formDataTypeDoc.value.etat_engagement ? 'success' : 'error'">
                                                 {{ formDataTypeDoc.value.etat_engagement ? 'Oui' : 'Non' }}
+                                            </nz-tag>
+                                        </div>
+                                    </div>
+
+                                    <div class="resume-row">
+                                        <div class="resume-label">C'est un courrier</div>
+                                        <div class="resume-value">
+                                            <nz-tag [nzColor]="formDataTypeDoc.value.is_courriers ? 'success' : 'error'">
+                                                {{ formDataTypeDoc.value.is_courriers ? 'Oui' : 'Non' }}
                                             </nz-tag>
                                         </div>
                                     </div>

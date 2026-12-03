@@ -113,11 +113,11 @@ export const menuItems: Menu[] =
                     title: 'Excel : PDFs depuis dossiers',
                     type: 'link'
                 },
-                // {
-                //     path: '/importer/repertoire',
-                //     title: 'Repertoire',
-                //     type: 'link'
-                // }
+                {
+                    path: '/importer/repertoire',
+                    title: 'Excel : Dossier local pdf',
+                    type: 'link'
+                }
             ],
         },
         {
@@ -307,11 +307,6 @@ export const menuItems: Menu[] =
                     badge_color: 'success'
                 },
                 // {
-                //     path: '/user/user-cards',
-                //     title: 'Menu profil',
-                //     type: 'link'
-                // },
-                // {
                 //     path: '/user/roles-permission',
                 //     title: 'roles_and_permission',
                 //     type: 'link',
@@ -319,22 +314,16 @@ export const menuItems: Menu[] =
                 //     badge_value: 'New',
                 //     badge_color: 'success'
                 // },
-                // {
-                //     path: '/user/roles-permission',
-                //     title: 'Accès société',
-                //     type: 'link',
-                //     badge: false,
-                //     badge_value: 'New',
-                //     badge_color: 'success'
-                // },
-                // {
-                //     path: '/user/roles-permission',
-                //     title: 'Accès services',
-                //     type: 'link',
-                //     badge: false,
-                //     badge_value: 'New',
-                //     badge_color: 'success'
-                // },
+                {
+                    path: '/user/acces-societe',
+                    title: 'Accès société',
+                    type: 'link'
+                },
+                {
+                    path: '/user/acces-services',
+                    title: 'Accès services',
+                    type: 'link'
+                },
             ],
         },
         {
@@ -621,6 +610,36 @@ export const menuItems: Menu[] =
         //         }
         //     ],
         // },
+        {
+            title: 'Gestion des notifications',
+            id: 'ged',
+            icon: 'ged',
+            type: 'sub',
+            active: false,
+            level: 1,
+            badge: false,
+            badge_value: "New",
+            badge_color: "success",
+            children: [
+                {
+                    path: '/notification/societe',
+                    title: 'Suivi de document',
+                    type: 'link'
+                },
+                {
+                    path: '/notification/direction',
+                    title: 'Expression de besoin',
+                    type: 'link'
+                },
+                {
+                    path: '/notification/direction',
+                    title: 'Article',
+                    type: 'link'
+                }
+            ],
+        },
+
+
         // {
         //     path: '/support-ticket',
         //     id: 'support-ticket',

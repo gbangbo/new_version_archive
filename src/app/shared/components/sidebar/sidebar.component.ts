@@ -51,12 +51,13 @@ export class SidebarComponent {
 
     constructor(private autor: Authorization, private router: Router, public layoutService: LayoutService) {
         this.users = this.autor.getInfosUsers();
+        console.log("user==", this.users)
         this.logoSociete = this.users?.datasociete?.logo || this.LOGO_PAR_DEFAUT;
 
         // ── Menu statique (shared/data/menu.ts) ───────────────────────────
         // Conservé tel quel : il suffit de décommenter ces trois lignes et de
         // neutraliser l'appel à chargerMenuDynamique() pour y revenir.
-        // this.items.subscribe(menuItems => {
+        // this.items.subscribe(menuItchange ems => {
         //     this.menuItems = menuItems;
         // });
 

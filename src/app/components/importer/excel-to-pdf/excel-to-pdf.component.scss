@@ -19,12 +19,20 @@ $texte-doux: #64748B;
 $texte-faible: #94A3B8;
 
 // ── Layout splitter ──────────────────────────────────────────────
-// La hauteur est posée par le composant (ajusterHauteurVolets) à partir de la
-// distance réelle au haut de la fenêtre : le calc ci-dessous n''est qu''un
-// repli le temps du premier rendu. Le 110vh d''origine débordait sous le pli
-// et faisait défiler la page entière au lieu du seul volet concerné.
+// Même hauteur que « Ajouter un document » (creer-un-document) : le host
+// porte la hauteur, le conteneur la relaie, le splitter la remplit. Valeurs
+// reprises telles quelles de cet écran pour que les deux se superposent.
+:host {
+  display: block;
+  height: calc(-181px + 154vh) !important;
+}
+
+.container.job-apply-wrapper {
+  height: 130vh !important;
+}
+
 nz-splitter {
-  height: calc(100vh - 40px) !important;
+  height: 100% !important;
   min-height: 460px;
   border: 1px solid $bord;
   border-radius: 5px;
@@ -998,8 +1006,16 @@ nz-splitter {
 // ── Mobile : les volets s'empilent ────────────────────────────────
 // (Tailwind est configuré en max-width : `lg:` vaut ≤ 991px.)
 @media (max-width: 991px) {
+  :host {
+    height: auto !important; // plus de hauteur figée : la page reprend le scroll
+  }
+
+  .container.job-apply-wrapper {
+    height: auto !important;
+  }
+
   nz-splitter {
-    height: auto;
+    height: auto !important;
     min-height: 0;
   }
 

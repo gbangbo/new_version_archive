@@ -5,15 +5,24 @@ export const environment = {
     key: cryptojs.enc.Utf8.parse('1234567890123456'),
     iv: cryptojs.enc.Utf8.parse('1234567890123456'),
 
+    /**
+     * Serveur de Archives pro
+     */
     api_url: 'http://archivepro.ci:3500/parseur-awp/:',
     URL_API: 'http://api-ged.archivepro.ci/',
 
-//http://larouteafricaine.com:81/?utm_source=chatgpt.com
-
-    // api_url: 'https://172.20.129.35:3500/parseur-awp/:',
+    /**
+     * La route qfricaine LRA
+     * http://larouteafricaine.com:81/?utm_source=chatgpt.com
+     */
+    // api_url: 'https://172.20.129.35/parseur-awp/:',
     // URL_API: 'https://172.20.129.35/',
+    /**
+     * Ferkessédougou
+     */
+    // api_url: 'https://archivepro.conseiltchologo.local/parseur-awp/:',
+    // URL_API: 'https://archivepro.conseiltchologo.local/',
 
-    //api_url: 'https://gateway.drhsante.net:3010/endpoint-archivepro/:',
     CONFIG: {
         APP_NAME: 'ARCHIVE WEB PRO',
         API: '',

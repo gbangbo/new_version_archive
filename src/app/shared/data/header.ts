@@ -18,28 +18,8 @@ export const language: Language[] = [
     }
 ]
 
-export const notification: Notification[] = [
-    {
-        id: 1,
-        message: 'Delivery processing',
-        border_color: 'primary'
-    },
-    {
-        id: 2,
-        message: 'Order Complete',
-        border_color: 'success'
-    },
-    {
-        id: 3,
-        message: 'Tickets Generated',
-        border_color: 'secondary'
-    },
-    {
-        id: 4,
-        message: 'Delivery Complete',
-        border_color: 'warning'
-    }
-]
+// Aucune notification pour le moment : le flux réel sera branché plus tard.
+export const notification: Notification[] = []
 
 export const profile = [
     {

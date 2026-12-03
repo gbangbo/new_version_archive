@@ -1,174 +1,551 @@
-<div class="container main-setting">
-    <div class="grid grid-cols-12 card-gap">
-        <div class="col-span-12">
-            <app-card [border]="true" [padding]="false">
+<div class="container job-apply-wrapper">
 
-                <div class="grid grid-cols-12 gap-4 tabs">
-                    <div class="col-span-12">
-                        <div class="relative">
+    <nz-splitter>
 
-                            <!-- ══ OVERLAY SPINNER ══════════════════════════════ -->
-                            <div *ngIf="isloading"
-                                 class="absolute inset-0 flex justify-center items-center z-10 rounded-lg"
-                                 style="background: rgba(248,250,252,0.85); backdrop-filter: blur(2px);">
-                                <div class="text-center">
-                                    <div class="op-spinner"></div>
-                                    <p class="mt-3" style="color:#64748b; font-size:13px; font-weight:600;">
-                                        Chargement des données...
-                                    </p>
+        <!-- ══ PANNEAU GAUCHE : FORMULAIRE ══════════════════════════ -->
+        <nz-splitter-panel nzDefaultSize="32%" nzMin="28%" nzMax="65%">
+            <div class="box">
+                <form class="form-panel" [formGroup]="validationForm" (ngSubmit)="submitForm()">
+
+                    <!-- ─ 1. Classement : Série → Type de document ─────────── -->
+                    <div class="form-section">
+                        <div class="section-label">
+                            <span class="section-num">1</span>
+                            <i class="ti ti-folders"></i>
+                            <span class="section-titre">Classement du document</span>
+                        </div>
+                        <div class="form-section-body form-grid">
+
+                            <!-- Série -->
+                            <div class="champ champ-demi position-relative">
+                                <label class="form-label" for="idcategories">
+                                    Série <span class="txt-danger">*</span>
+                                </label>
+                                <select2
+                                        [data]="dataSeries"
+                                        placeholder="Sélectionnez la série"
+                                        id="idcategories"
+                                        formControlName="idcategories"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300'"
+                                        noResultMessage="Aucune donnée trouvée"
+                                        class="raise-input-select"
+                                        [disabled]="loadingSerie"
+                                        (update)="selectSerie($event)">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingSerie">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
                                 </div>
                             </div>
 
-                            <div class="table-container" [class.op-loading]="isloading">
+                            <!-- Type de document (activé après sélection de la série) -->
+                            <div class="champ champ-demi position-relative">
+                                <label class="form-label" for="idtype_docs">
+                                    Type de document <span class="txt-danger">*</span>
+                                </label>
+                                <select2
+                                        [data]="dataTypeDocument"
+                                        placeholder="Sélectionnez le type de document"
+                                        id="idtype_docs"
+                                        formControlName="idtype_docs"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300'"
+                                        noResultMessage="Aucune donnée trouvée"
+                                        class="raise-input-select"
+                                        [disabled]="!validationForm.get('idcategories')?.value"
+                                        [ngClass]="{
+                                          'is-invalid': validationForm.controls['idtype_docs'].touched && validationForm.controls['idtype_docs'].errors?.['required'],
+                                          'is-valid':   validationForm.controls['idtype_docs'].valid
+                                        }">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingType">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                                <div class="cascade-hint" *ngIf="!validationForm.get('idcategories')?.value">
+                                    <i class="ti ti-arrow-up-left"></i> Sélectionnez d'abord une série
+                                </div>
+                                @if(validationForm.controls['idtype_docs'].touched &&
+                                validationForm.controls['idtype_docs'].errors?.['required']) {
+                                <div class="invalid-feedback">Veuillez sélectionner le type de document.</div>
+                                }
+                            </div>
 
-                                <!-- ══ TOOLBAR ══════════════════════════════════ -->
-                                <div class="op-toolbar">
-                                    <div class="op-toolbar-left">
-                                        <div class="op-toolbar-title">
-                                            <div class="op-toolbar-icon">
-                                                <i class="far fa-folder-open"></i>
-                                            </div>
-                                            <div>
-                                                <span class="op-toolbar-label">RÉPERTOIRES D'IMPORTATION</span>
-                                                <span class="op-toolbar-count">
-                                                    {{ filteredData.length || 0 }} enregistrement(s)
-                                                </span>
-                                            </div>
-                                        </div>
+                            <!-- Service bénéficiaire -->
+                            <div class="champ position-relative">
+                                <label class="form-label" for="dataservices">
+                                    Service bénéficiaire <span class="txt-danger">*</span>
+                                </label>
+                                <nz-tree-select
+                                        id="dataservices"
+                                        style="width: 100%"
+                                        formControlName="dataservices"
+                                        [nzNodes]="dataOrg"
+                                        nzShowSearch
+                                        nzMultiple
+                                        [nzMaxTagCount]="2"
+                                        nzPlaceHolder="Sélectionnez le service bénéficiaire"
+                                        [nzDropdownStyle]="{ 'max-height': '300px', 'overflow': 'auto' }"/>
+                                <div class="select-loader" *ngIf="loadingOrg">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                                @if(validationForm.controls['dataservices'].touched &&
+                                validationForm.controls['dataservices'].errors?.['required']) {
+                                <div class="invalid-feedback">Veuillez sélectionner le service bénéficiaire.</div>
+                                }
+                            </div>
+
+                            <!-- Propriétaires (facultatif) -->
+                            <div class="champ position-relative">
+                                <label class="form-label" for="dataproprietaire">Propriétaire</label>
+                                <select2
+                                        [data]="dataProprietaires"
+                                        placeholder="Sélectionnez le ou les propriétaires"
+                                        id="dataproprietaire"
+                                        formControlName="dataproprietaire"
+                                        [multiple]="true"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300'"
+                                        noResultMessage="Aucune donnée trouvée"
+                                        class="raise-input-select">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingProprietaire">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- ─ 2. Emplacement : Site → Rayon → Boîte ───────────── -->
+                    <div class="form-section">
+                        <div class="section-label">
+                            <span class="section-num">2</span>
+                            <i class="ti ti-archive"></i>
+                            <span class="section-titre">Emplacement d'archivage</span>
+                        </div>
+                        <div class="form-section-body form-grid">
+
+                            <!-- Site -->
+                            <div class="champ champ-demi position-relative">
+                                <label class="form-label" for="idsite">
+                                    Site <span class="txt-danger">*</span>
+                                </label>
+                                <select2
+                                        [data]="dataSites"
+                                        placeholder="Sélectionnez le site"
+                                        id="idsite"
+                                        formControlName="idsite"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300'"
+                                        noResultMessage="Aucune donnée trouvée"
+                                        class="raise-input-select"
+                                        (update)="changeSite($event)">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingSite">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                            </div>
+
+                            <!-- Rayon (activé après sélection du site) -->
+                            <div class="champ champ-demi position-relative">
+                                <label class="form-label" for="idrayon">
+                                    Rayon <span class="txt-danger">*</span>
+                                </label>
+                                <select2
+                                        [data]="dataRayon"
+                                        placeholder="Sélectionnez le rayon"
+                                        id="idrayon"
+                                        formControlName="idrayon"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300'"
+                                        noResultMessage="Aucune donnée trouvée"
+                                        class="raise-input-select"
+                                        [disabled]="!validationForm.get('idsite')?.value"
+                                        (update)="changeRayon($event)">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingRayon">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                                <div class="cascade-hint" *ngIf="!validationForm.get('idsite')?.value">
+                                    <i class="ti ti-arrow-up-left"></i> Sélectionnez d'abord un site
+                                </div>
+                            </div>
+
+                            <!-- Boîte d'archivage (activé après sélection du rayon) -->
+                            <div class="champ position-relative">
+                                <label class="form-label" for="idboites">
+                                    Boîte d'archivage <span class="txt-danger">*</span>
+                                </label>
+                                <select2
+                                        [data]="dataBoites"
+                                        placeholder="Sélectionnez la boîte d'archivage"
+                                        id="idboites"
+                                        formControlName="idboites"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300'"
+                                        noResultMessage="Aucune donnée trouvée"
+                                        class="raise-input-select"
+                                        [disabled]="!validationForm.get('idrayon')?.value"
+                                        [ngClass]="{
+                                          'is-invalid': validationForm.controls['idboites'].touched && validationForm.controls['idboites'].errors?.['required'],
+                                          'is-valid':   validationForm.controls['idboites'].valid
+                                        }">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingBoite">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                                <div class="cascade-hint" *ngIf="!validationForm.get('idrayon')?.value">
+                                    <i class="ti ti-arrow-up-left"></i> Sélectionnez d'abord un rayon
+                                </div>
+                                @if(validationForm.controls['idboites'].touched &&
+                                validationForm.controls['idboites'].errors?.['required']) {
+                                <div class="invalid-feedback">Veuillez sélectionner la boîte d'archivage.</div>
+                                }
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- ─ 3. Options ──────────────────────────────────────── -->
+                    <div class="form-section">
+                        <div class="section-label">
+                            <span class="section-num">3</span>
+                            <i class="ti ti-adjustments-horizontal"></i>
+                            <span class="section-titre">Options</span>
+                        </div>
+                        <div class="form-section-body">
+                            <label class="switch-item" for="statut_ocr">
+                                <span class="switch-mail-label">
+                                    <i class="ti ti-scan"></i>
+                                    <span class="switch-texte">
+                                        <span class="switch-label">Appliquer l'OCR au fichier importé</span>
+                                        <small>Rend le contenu des pièces recherchable en plein texte.</small>
+                                    </span>
+                                </span>
+                                <span class="form-check form-switch form-check-inline mb-0">
+                                    <input id="statut_ocr"
+                                           class="form-check-input switch-primary check-size"
+                                           type="checkbox" role="switch"
+                                           [checked]="validationForm.get('statut_ocr')?.value === 1"
+                                           (change)="toggleOcr($event)">
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="form-footer-bar">
+                        <div class="form-footer-left">
+                            <span class="footer-etat pret" *ngIf="!champsManquants.length">
+                                <i class="fa-solid fa-circle-check"></i> Prêt à importer
+                            </span>
+                            <span class="footer-etat" *ngIf="champsManquants.length"
+                                  [attr.title]="champsManquants.join(', ')">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                {{ champsManquants.length }} élément(s) à renseigner
+                            </span>
+                        </div>
+                        <div class="form-footer-right">
+                            <button class="btn btn-light me-2" type="button"
+                                    [disabled]="isSaving" (click)="resetForm()">
+                                Annuler
+                            </button>
+                            <button class="btn newBtn" type="button"
+                                    [disabled]="isSaving" (click)="submitForm()">
+                                <i class="fa-solid"
+                                   [ngClass]="isSaving ? 'fa-circle-notch fa-spin' : 'fa-file-import'"></i>
+                                {{ isSaving ? 'Importation…' : 'Importer' }}
+                            </button>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </nz-splitter-panel>
+
+        <!-- ══ PANNEAU DROIT : DROPZONE + APERÇU ═════════════════════ -->
+        <nz-splitter-panel>
+            <div class="box">
+                <div class="upload-panel">
+
+                    <div class="upload-section">
+                        <div class="section-label">
+                            <i class="ti ti-file-spreadsheet"></i>
+                            <span class="section-titre">Importer un fichier Excel</span>
+                            <span class="section-badge" *ngIf="selectedFile">
+                                {{ excelRows.length }} ligne(s)
+                            </span>
+                        </div>
+                        <div class="upload-section-body">
+
+                            <!-- Input file caché, déclenché par le clic sur le cadre -->
+                            <input #fileInput type="file" accept=".xls,.xlsx"
+                                   style="display:none"
+                                   (change)="onFileInput($event)">
+
+                            <!-- Dropzone : clic sur tout le cadre -->
+                            <div class="excel-dropzone"
+                                 [class.dz-over]="isDragOver"
+                                 [class.dz-has-file]="!!selectedFile"
+                                 (click)="!selectedFile && fileInput.click()"
+                                 (dragover)="onDragOver($event)"
+                                 (dragleave)="onDragLeave()"
+                                 (drop)="onDrop($event)">
+
+                                <!-- État vide -->
+                                <div class="dz-message" *ngIf="!selectedFile">
+                                    <div class="dz-icon">
+                                        <i class="fa-regular fa-file-excel"></i>
                                     </div>
-
-                                    <div class="op-toolbar-right">
-                                        <!-- Recherche -->
-                                        <div class="op-search-wrap">
-                                            <svg class="op-search-icon" viewBox="0 0 24 24" fill="none"
-                                                 stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                                <circle cx="11" cy="11" r="8"/>
-                                                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                                            </svg>
-                                            <input class="op-search-input"
-                                                   placeholder="Rechercher..."
-                                                   [(ngModel)]="searchValue"
-                                                   (ngModelChange)="onSearch($event)"/>
-                                            <button *ngIf="searchValue"
-                                                    class="op-search-clear"
-                                                    (click)="searchValue=''; onSearch('')">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                                     stroke-width="2.5" stroke-linecap="round" width="12" height="12">
-                                                    <line x1="18" y1="6" x2="6" y2="18"/>
-                                                    <line x1="6" y1="6" x2="18" y2="18"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-
-                                        <button class="op-btn op-btn-outline"
-                                                nz-tooltip nzTooltipTitle="Nouveau répertoire"
-                                                (click)="openModal()">
-                                            <i data-feather="edit-2" style="width: 15px;"></i>
-                                            <span class="btn-label">Nouveau</span>
-                                        </button>
-                                    </div>
+                                    <h6>Glissez-déposez votre fichier Excel ici</h6>
+                                    <span class="note">
+                                        ou cliquez pour sélectionner <strong>(.xls, .xlsx uniquement)</strong>
+                                    </span>
                                 </div>
 
-                                <!-- ══ TABLE ════════════════════════════════════ -->
-                                <div class="overflow-x-auto support-ticket-table custom-scrollbar">
-                                    <nz-table
-                                        #nzTable
-                                        [nzData]="filteredData"
-                                        [nzPageSize]="10"
-                                        [nzShowPagination]="true"
-                                        [nzShowTotal]="totalTemplate"
-                                        nzShowSizeChanger
-                                        nzBordered
-                                        nzSize="small"
-                                        [nzScroll]="filteredData.length > 0 ? { x: '900px' } : {}">
+                                <!-- Fichier sélectionné -->
+                                <div class="dz-file-info" *ngIf="selectedFile">
+                                    <div class="dz-file-icon">
+                                        <i class="fa-regular fa-file-excel"></i>
+                                    </div>
+                                    <div class="dz-file-details">
+                                        <span class="dz-filename">{{ selectedFile.name }}</span>
+                                        <span class="dz-meta">
+                                            <span><i class="ti ti-weight"></i>
+                                                {{ (selectedFile.size / 1024).toFixed(1) }} Ko</span>
+                                            <span *ngIf="excelSheets.length"><i class="ti ti-table"></i>
+                                                {{ excelSheets.length }} feuille(s)</span>
+                                            <span *ngIf="excelSheets.length"><i class="ti ti-list-numbers"></i>
+                                                {{ excelRows.length }} ligne(s)</span>
+                                        </span>
+                                    </div>
+                                    <button class="dz-btn dz-replace-btn" type="button"
+                                            (click)="fileInput.click()" title="Remplacer le fichier">
+                                        <i class="fa-solid fa-arrows-rotate"></i>
+                                    </button>
+                                    <button class="dz-btn dz-remove-btn" type="button"
+                                            (click)="removeFile()" title="Retirer le fichier">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
 
+                            </div>
+
+                            <!-- Lecture en cours -->
+                            <div class="excel-reading" *ngIf="isReadingFile">
+                                <span class="excel-read-spin"></span>
+                                Lecture du fichier en cours...
+                            </div>
+
+                            <!-- ─ Répertoire des PDF ─────────────────────
+                                 Le rapprochement se fait sur la colonne
+                                 code_docs : CC001251 → CC001251.pdf -->
+                            <div class="pdf-dir" *ngIf="selectedFile && !isReadingFile">
+
+                                <!-- webkitdirectory : seul moyen pour le navigateur de lire
+                                     tout un dossier. Il n'en transmet jamais le chemin absolu. -->
+                                <input #dirInput type="file" webkitdirectory multiple
+                                       style="display:none"
+                                       (change)="onRepertoireInput($event)">
+
+                                <!-- Aucun répertoire encore indiqué -->
+                                <div class="pdf-dir-vide" *ngIf="!repertoireChoisi"
+                                     (click)="dirInput.click()">
+                                    <div class="pdf-dir-icone">
+                                        <i class="ti ti-folder-search"></i>
+                                    </div>
+                                    <div class="pdf-dir-texte">
+                                        <h6>Indiquez le répertoire contenant les fichiers PDF</h6>
+                                        <span class="note">
+                                            Chaque ligne est rapprochée par sa colonne
+                                            <strong>code_docs</strong> &mdash; CC001251 &rarr; CC001251.pdf
+                                        </span>
+                                    </div>
+                                    <button type="button" class="pdf-dir-btn-choisir">
+                                        <i class="ti ti-folder"></i> Choisir
+                                    </button>
+                                </div>
+
+                                <!-- Répertoire indiqué : bilan du rapprochement -->
+                                <div class="pdf-dir-info" *ngIf="repertoireChoisi">
+                                    <div class="pdf-dir-icone ok">
+                                        <i class="ti ti-folder-check"></i>
+                                    </div>
+                                    <div class="pdf-dir-details">
+                                        <span class="pdf-dir-nom" [attr.title]="nomRepertoire">{{ nomRepertoire }}</span>
+                                        <span class="pdf-dir-meta">
+                                            <span><i class="ti ti-file-type-pdf"></i> {{ nbFichiersPdf }} PDF</span>
+                                            <span class="ok"><i class="ti ti-check"></i>
+                                                {{ nbLignesAppariees }} ligne(s) rapprochée(s)</span>
+                                            <span class="ko" *ngIf="nbLignesSansFichier">
+                                                <i class="ti ti-alert-triangle"></i>
+                                                {{ nbLignesSansFichier }} sans fichier</span>
+                                        </span>
+                                    </div>
+                                    <button class="dz-btn dz-replace-btn" type="button"
+                                            (click)="dirInput.click()" title="Changer de répertoire">
+                                        <i class="fa-solid fa-arrows-rotate"></i>
+                                    </button>
+                                    <button class="dz-btn dz-remove-btn" type="button"
+                                            (click)="retirerRepertoire()" title="Retirer le répertoire">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Sans colonne code_docs, aucun rapprochement possible -->
+                                <div class="pdf-dir-alerte" *ngIf="repertoireChoisi && colonneCodeDocs < 0">
+                                    <i class="ti ti-alert-circle"></i>
+                                    La feuille ne comporte pas de colonne <strong>code_docs</strong> :
+                                    impossible de rapprocher les lignes des fichiers PDF.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- ─ Aperçu des données ──────────────────────── -->
+                        <div class="excel-preview-wrap" *ngIf="excelHeaders.length || excelRows.length">
+
+                            <div class="excel-preview-header">
+                                <span class="excel-preview-title">
+                                    <i class="ti ti-eye"></i> Aperçu des données
+                                </span>
+
+                                <!-- Onglets feuilles si plusieurs -->
+                                <div class="excel-sheets-tabs" *ngIf="excelSheets.length > 1">
+                                    <button *ngFor="let sheet of excelSheets"
+                                            type="button"
+                                            class="sheet-tab"
+                                            [class.active]="sheet === activeSheet"
+                                            (click)="selectSheet(sheet)">
+                                        <i class="ti ti-table"></i> {{ sheet }}
+                                    </button>
+                                </div>
+
+                                <span class="excel-preview-meta">
+                                    <strong>{{ excelHeaders.length }}</strong> colonne(s)
+                                    <ng-container *ngIf="excelSheets.length === 1">
+                                        &nbsp;·&nbsp; Feuille <strong>{{ activeSheet }}</strong>
+                                    </ng-container>
+                                </span>
+                            </div>
+
+                            <div class="excel-preview-body">
+
+                                <div *ngIf="isReadingFile" class="excel-loading">
+                                    <span class="excel-read-spin"></span> Chargement...
+                                </div>
+
+                                <div class="excel-table-wrap" *ngIf="!isReadingFile && excelHeaders.length">
+                                    <table class="excel-table">
                                         <thead>
                                         <tr>
-                                            <th nzWidth="60px">#</th>
-                                            <th nzWidth="180px"
-                                                nzColumnKey="type_file"
-                                                [nzSortFn]="sortFns.type_file">
-                                                Type
+                                            <th class="row-num">#</th>
+                                            <th *ngFor="let h of excelHeaders">{{ h }}</th>
+                                            <th class="col-pdf" *ngIf="repertoireChoisi">
+                                                <i class="ti ti-file-type-pdf"></i> Fichier PDF
                                             </th>
-                                            <th nzColumnKey="path_repertoire"
-                                                [nzSortFn]="sortFns.path_repertoire">
-                                                Chemin du répertoire
-                                            </th>
-                                            <th nzWidth="160px"
-                                                nzColumnKey="created_at"
-                                                [nzSortFn]="sortFns.created_at">
-                                                Créé le
-                                            </th>
-                                            <th nzWidth="80px" nzAlign="center">Actions</th>
                                         </tr>
                                         </thead>
-
                                         <tbody>
-                                        <tr *ngFor="let row of nzTable.data; let i = index"
-                                            class="op-table-row">
-                                            <td>
-                                                <span class="cell-text text-muted">{{ i + 1 }}</span>
+                                        <tr *ngFor="let row of lignesPage; let i = index">
+                                            <td class="row-num">{{ premiereLigne + i + 1 }}</td>
+                                            <td *ngFor="let h of excelHeaders; let j = index"
+                                                [attr.title]="row[j]">
+                                                {{ row[j] !== undefined && row[j] !== null ? row[j] : '' }}
                                             </td>
-                                            <td>
-                                                <nz-tag [nzColor]="typeFileLabels[row.type_file]?.color || '#64748b'">
-                                                    {{ typeFileLabels[row.type_file]?.label || ('Type ' + row.type_file) }}
-                                                </nz-tag>
-                                            </td>
-                                            <td>
-                                                <span class="cell-path">
-                                                    <i class="far fa-folder mr-1" style="color:#f8c01c;"></i>
-                                                    {{ row.path_repertoire }}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span class="cell-text">{{ row.created_at }}</span>
-                                            </td>
-                                            <td nzAlign="center">
-                                                <div class="op-actions">
-                                                    <button class="btn-round-edit"
-                                                            nz-tooltip
-                                                            nzTooltipTitle="Modifier"
-                                                            nzTooltipPlacement="top"
-                                                            (click)="openModal(row)">
-                                                        <app-feather-icon class="icon-small"
-                                                                          [icon]="'edit-3'"></app-feather-icon>
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-
-                                        <tr *ngIf="!isloading && filteredData?.length === 0">
-                                            <td colspan="5">
-                                                <div class="op-empty-state">
-                                                    <app-feather-icon class="icon-inbox"
-                                                                      [icon]="'inbox'"></app-feather-icon>
-                                                    <span>Aucun répertoire configuré !</span>
-                                                    <small *ngIf="searchValue">
-                                                        Aucun résultat pour « {{ searchValue }} »
-                                                    </small>
-                                                </div>
+                                            <!-- Nom du PDF rapproché, calculé une fois pour toute
+                                                 la feuille (fichiersParLigne), index absolu de la ligne. -->
+                                            <td class="col-pdf" *ngIf="repertoireChoisi"
+                                                [class.pdf-ok]="fichiersParLigne[premiereLigne + i]"
+                                                [class.pdf-ko]="!fichiersParLigne[premiereLigne + i]"
+                                                [attr.title]="fichiersParLigne[premiereLigne + i] || 'Aucun fichier PDF pour ce code'">
+                                                <ng-container *ngIf="fichiersParLigne[premiereLigne + i]; else pasDeFichier">
+                                                    <i class="ti ti-file-type-pdf"></i>
+                                                    {{ fichiersParLigne[premiereLigne + i] }}
+                                                </ng-container>
+                                                <ng-template #pasDeFichier>
+                                                    <i class="ti ti-file-off"></i> Aucun fichier
+                                                </ng-template>
                                             </td>
                                         </tr>
                                         </tbody>
-                                    </nz-table>
+                                    </table>
                                 </div>
 
-                                <ng-template #totalTemplate let-total>
-                                    Total : <strong>{{ total }}</strong> enregistrement(s)
-                                </ng-template>
+                                <div *ngIf="!isReadingFile && !excelHeaders.length" class="excel-empty">
+                                    <i class="ti ti-table-off"></i>
+                                    <p>Aucune donnée dans cette feuille</p>
+                                </div>
 
                             </div>
+                            <!-- Pagination de l'aperçu : 50 lignes par page.
+                                 Le décompte reste affiché même sur une seule
+                                 page : les commandes restent visibles, grisées
+                                 quand il n'y a pas de page à atteindre — les
+                                 masquer laissait croire qu'il n'y avait aucun
+                                 moyen de naviguer.
+                                 L'import porte toujours sur la feuille entière. -->
+                            <div class="excel-pager" *ngIf="!isReadingFile && excelRows.length">
+                                <span class="pager-info">
+                                    Lignes <strong>{{ premiereLigne + 1 }}</strong>
+                                    à <strong>{{ premiereLigne + lignesPage.length }}</strong>
+                                    sur <strong>{{ excelRows.length }}</strong>
+                                </span>
+
+                                <div class="pager-boutons">
+                                    <button type="button" class="pager-btn"
+                                            [disabled]="pageCourante === 1"
+                                            title="Page précédente"
+                                            (click)="allerPage(pageCourante - 1)">
+                                        <i class="fa-solid fa-chevron-left"></i>
+                                    </button>
+
+                                    <ng-container *ngFor="let p of pagesAffichees">
+                                        <span class="pager-ellipse" *ngIf="p === '…'">…</span>
+                                        <button type="button" class="pager-btn pager-num"
+                                                *ngIf="p !== '…'"
+                                                [class.active]="p === pageCourante"
+                                                (click)="allerPage($any(p))">{{ p }}</button>
+                                    </ng-container>
+
+                                    <button type="button" class="pager-btn"
+                                            [disabled]="pageCourante === nbPages"
+                                            title="Page suivante"
+                                            (click)="allerPage(pageCourante + 1)">
+                                        <i class="fa-solid fa-chevron-right"></i>
+                                    </button>
+
+                                    <span class="pager-taille">{{ taillePage }} / page</span>
+                                </div>
+                            </div>
+
                         </div>
+
                     </div>
+
                 </div>
+            </div>
+        </nz-splitter-panel>
 
-            </app-card>
-        </div>
-    </div>
+    </nz-splitter>
 
-    @if (modalOpen) {
-        <app-repertoire-modal [dataLigne]="dataLigne"
-                              (modalOpen)="handleModal($event)">
-        </app-repertoire-modal>
-    }
 </div>

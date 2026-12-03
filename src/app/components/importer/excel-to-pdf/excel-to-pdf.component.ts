@@ -1,4 +1,4 @@
-import {AfterViewInit, Component, ElementRef, HostListener, OnInit} from '@angular/core';
+import {Component, OnDestroy, OnInit} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
 import {Select2Module} from 'ng-select2-component';
@@ -20,7 +20,7 @@ import Swal from "sweetalert2";
     templateUrl: './excel-to-pdf.component.html',
     styleUrl: './excel-to-pdf.component.scss',
 })
-export class ExcelToPdfComponent implements OnInit, AfterViewInit {
+export class ExcelToPdfComponent implements OnInit, OnDestroy {
     users: any = [];
 
     validationForm = new FormGroup({
@@ -72,43 +72,23 @@ export class ExcelToPdfComponent implements OnInit, AfterViewInit {
         private autor: Authorization,
         private httService: HttpService,
         private toast: ToastrService,
-        private hostRef: ElementRef<HTMLElement>,
     ) {
     }
 
     ngOnInit(): void {
+        // La carte occupe toute la hauteur utile (voir le SCSS) : le pied de
+        // page global n'aurait plus sa place dessous. Même parti pris que
+        // creer-un-document.
+        document.body.classList.add('hide-app-footer');
         this.users = this.autor.getInfosUsers();
         this.showSites(this.users?.datasociete?.uid, '');
         this.showSerie('', '', '');
         this.showOrganigramme(this.users?.datasociete?.uid, '');
     }
 
-    ngAfterViewInit(): void {
-        // Après le rendu : la barre de fil d'Ariane n'a sa hauteur définitive
-        // qu'une fois peinte.
-        setTimeout(() => this.ajusterHauteurVolets());
-    }
-
-    @HostListener('window:resize')
-    onRedimensionnement(): void {
-        this.ajusterHauteurVolets();
-    }
-
-    // Les volets occupent ce qui reste sous l'en-tête, mesuré plutôt que
-    // deviné : le calc(100vh - N) codé en dur laissait soit un ascenseur dans
-    // le volet gauche, soit un débordement de la page entière selon l'écran.
-    private ajusterHauteurVolets(): void {
-        const volets = this.hostRef.nativeElement.querySelector('nz-splitter') as HTMLElement | null;
-        if (!volets) return;
-
-        // En dessous de 991px les volets s'empilent et se déroulent avec la page.
-        if (window.innerWidth <= 991) {
-            volets.style.removeProperty('height');
-            return;
-        }
-
-        const haut = volets.getBoundingClientRect().top + window.scrollY;
-        volets.style.height = `calc(100vh - ${Math.round(haut)}px - 16px)`;
+    ngOnDestroy(): void {
+        // Rétablit le pied de page global en quittant l'écran
+        document.body.classList.remove('hide-app-footer');
     }
 
     // ── État du formulaire ────────────────────────────────────────

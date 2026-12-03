@@ -1,0 +1,336 @@
+<div class="container main-setting">
+    <!-- Deux façons de regarder la même chose : attribuer compte par compte,
+         ou voir d'un coup tout ce qui est déjà accordé. -->
+    <div class="bg-navbar tabs">
+        <ul class="tab-links nav-steps flex nav-primary">
+            <li class="tab-link" [class.active]="vue === 'comptes'"
+                (click)="ouvrirVue('comptes')">Octroi</li>
+            <li class="tab-link" [class.active]="vue === 'attribues'"
+                (click)="ouvrirVue('attribues')">Registre</li>
+        </ul>
+    </div>
+
+    <div class="grid grid-cols-12 card-gap">
+        <div class="col-span-12">
+            <app-card [border]="true" [padding]="false">
+
+                <div class="as-erreur" *ngIf="erreur">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span>{{ erreur }}</span>
+                    <button type="button" class="as-erreur-fermer" (click)="erreur = ''">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="as" *ngIf="vue === 'comptes'">
+
+                    <!-- ══ VOLET GAUCHE : LES COMPTES ═══════════════ -->
+                    <aside class="as-comptes">
+                        <div class="as-pane-head">
+                            <span class="as-pane-title">Comptes utilisateurs</span>
+                            <span class="as-pane-count">{{ comptesFiltres.length }}</span>
+                        </div>
+
+                        <div class="as-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" placeholder="Rechercher un compte..."
+                                   [(ngModel)]="rechercheCompte">
+                        </div>
+
+                        <div class="as-comptes-list">
+                            <div class="as-skeleton" *ngIf="isloadingComptes">
+                                <span class="as-spinner"></span> Chargement…
+                            </div>
+
+                            <button type="button" class="as-compte"
+                                    *ngFor="let c of comptesFiltres"
+                                    [class.active]="compteSelectionne?.uid === c.uid"
+                                    [class.inactif]="!c.actif"
+                                    (click)="choisirCompte(c)">
+                                <span class="as-compte-avatar">{{ initiales(c.nom || c.email) }}</span>
+                                <span class="as-compte-texte">
+                                    <span class="as-compte-nom">{{ c.nom || c.email || '—' }}</span>
+                                    <span class="as-compte-sous" *ngIf="c.role || c.email">
+                                        {{ c.role || c.email }}
+                                    </span>
+                                </span>
+                                <span class="as-badge-inactif" *ngIf="!c.actif"
+                                      nz-tooltip nzTooltipTitle="Ce compte est désactivé">
+                                    inactif
+                                </span>
+                                <i class="fa-solid fa-chevron-right as-compte-caret"></i>
+                            </button>
+
+                            <div class="as-vide" *ngIf="!isloadingComptes && !comptesFiltres.length">
+                                <app-feather-icon [icon]="'inbox'"></app-feather-icon>
+                                <span>Aucun compte</span>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <!-- ══ VOLET DROIT : L'ORGANIGRAMME DES SERVICES ═ -->
+                    <section class="as-societes">
+
+                        <!-- Aucun compte choisi -->
+                        <div class="as-invite" *ngIf="!compteSelectionne">
+                            <i class="fa-solid fa-hand-pointer"></i>
+                            <p>Choisissez un compte à gauche pour définir, société par société, les services
+                               dont il peut consulter les documents.</p>
+                        </div>
+
+                        <ng-container *ngIf="compteSelectionne">
+                            <div class="as-pane-head">
+                                <span class="as-pane-title">
+                                    Services de « {{ compteSelectionne.nom || compteSelectionne.email }} »
+                                </span>
+                                <span class="as-pane-count">{{ nbCoches }} / {{ nbServices }}</span>
+                            </div>
+
+                            <div class="as-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" placeholder="Rechercher un service..."
+                                       [(ngModel)]="rechercheService">
+                            </div>
+
+                            <div class="as-liste">
+                                <div class="as-skeleton" *ngIf="isloadingServices || isloadingAcces">
+                                    <span class="as-spinner"></span> Chargement…
+                                </div>
+
+                                <ng-container *ngIf="!isloadingServices && !isloadingAcces">
+
+                                    <!-- Racine : la société. Le déroulé part d'elle et descend
+                                         jusqu'au dernier service de l'organigramme. -->
+                                    <div class="as-ligne as-racine" *ngIf="arbreFiltre.length"
+                                         (click)="basculerToutes()">
+                                        <button type="button" class="as-caret"
+                                                (click)="racineRepliee = !racineRepliee; $event.stopPropagation()">
+                                            <i class="fa-solid fa-chevron-down"
+                                               [class.replie]="racineRepliee"></i>
+                                        </button>
+                                        <span class="as-case"
+                                              [class.on]="toutesCochees"
+                                              [class.partiel]="partiellementCochees">
+                                            <i class="fa-solid"
+                                               [class.fa-check]="toutesCochees"
+                                               [class.fa-minus]="partiellementCochees"></i>
+                                        </span>
+                                        <span class="as-societe-logo racine">
+                                            <i class="fa-solid fa-sitemap"></i>
+                                        </span>
+                                        <span class="as-titre as-titre-racine">Toutes les sociétés</span>
+                                    </div>
+
+                                    <ng-container *ngIf="!racineRepliee">
+                                        <ng-container *ngTemplateOutlet="branche;
+                                                      context: { $implicit: arbreFiltre, niveau: 1 }">
+                                        </ng-container>
+                                    </ng-container>
+
+                                    <div class="as-vide" *ngIf="!arbreFiltre.length">
+                                        <app-feather-icon [icon]="'inbox'"></app-feather-icon>
+                                        <span>Aucun service</span>
+                                    </div>
+                                </ng-container>
+                            </div>
+
+                            <!-- Barre d'enregistrement -->
+                            <div class="as-footer">
+                                <span class="as-footer-etat" [class.modifie]="modifie">
+                                    <ng-container *ngIf="modifie; else aJour">
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+                                        Modifications non enregistrées
+                                    </ng-container>
+                                    <ng-template #aJour>
+                                        <i class="fa-solid fa-circle-check"></i> À jour
+                                    </ng-template>
+                                </span>
+
+                                <button type="button" class="as-btn as-btn-cancel"
+                                        [disabled]="!modifie || isSaving"
+                                        (click)="annuler()">
+                                    Annuler
+                                </button>
+                                <button type="button" class="as-btn as-btn-confirm"
+                                        [disabled]="!modifie || isSaving"
+                                        (click)="enregistrer()">
+                                    <i class="fa-solid"
+                                       [ngClass]="isSaving ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                                    {{ isSaving ? 'Enregistrement…' : 'Enregistrer' }}
+                                </button>
+                            </div>
+                        </ng-container>
+                    </section>
+                </div>
+
+                <!-- ══ DÉJÀ ATTRIBUÉS ════════════════════════════
+                     Les services accordés, groupés par compte, et retirables
+                     un par un sans repasser par les cases à cocher. -->
+                <div class="as-attribues" *ngIf="vue === 'attribues'">
+
+                    <div class="as-pane-head">
+                        <span class="as-pane-title">Services déjà attribués</span>
+                        <span class="as-pane-count">{{ nbAttributions }}</span>
+                        <button type="button" class="as-refresh"
+                                [disabled]="isloadingAttributions"
+                                nz-tooltip nzTooltipTitle="Recharger la liste"
+                                (click)="rafraichirAttributions()">
+                            <i class="fa-solid"
+                               [ngClass]="isloadingAttributions ? 'fa-circle-notch fa-spin' : 'fa-rotate-right'"></i>
+                        </button>
+                    </div>
+
+                    <div class="as-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" placeholder="Rechercher un compte ou un service..."
+                               [(ngModel)]="rechercheAttribution"
+                               (ngModelChange)="filtrerAttributions()">
+                    </div>
+
+                    <div class="as-attribues-liste">
+                        <div class="as-skeleton" *ngIf="isloadingAttributions">
+                            <span class="as-spinner"></span> Lecture des accès accordés…
+                        </div>
+
+                        <ng-container *ngIf="!isloadingAttributions">
+                            <div class="as-attr-bloc" *ngFor="let a of attributionsFiltrees">
+
+                                <div class="as-attr-compte">
+                                    <span class="as-compte-avatar">
+                                        {{ initiales(a.compte.nom || a.compte.email) }}
+                                    </span>
+                                    <span class="as-compte-texte">
+                                        <span class="as-compte-nom">
+                                            {{ a.compte.nom || a.compte.email || '—' }}
+                                        </span>
+                                        <span class="as-compte-sous" *ngIf="a.compte.role || a.compte.email">
+                                            {{ a.compte.role || a.compte.email }}
+                                        </span>
+                                    </span>
+                                    <span class="as-compteur">{{ a.services.length }}</span>
+                                    <button type="button" class="as-attr-modifier"
+                                            (click)="modifierDepuisListe(a.compte)">
+                                        <i class="fa-solid fa-pen"></i> Modifier
+                                    </button>
+                                </div>
+
+                                <div class="as-attr-service" *ngFor="let s of a.services">
+                                    <span class="as-societe-logo">
+                                        <i class="fa-regular fa-id-badge"></i>
+                                    </span>
+                                    <span class="as-attr-societe" *ngIf="s.societe">
+                                        {{ s.societe }}
+                                        <i class="fa-solid fa-angle-right"></i>
+                                    </span>
+                                    <span class="as-titre">{{ s.service.libelle || '—' }}</span>
+                                    <span class="as-code" *ngIf="s.service.code">{{ s.service.code }}</span>
+
+                                    <!-- L'état de la permission : actif, l'accès est ouvert ;
+                                         inactif, il est suspendu et peut alors être supprimé. -->
+                                    <span class="as-etat" [class.off]="!s.active">
+                                        {{ s.active ? 'Actif' : 'Inactif' }}
+                                    </span>
+
+                                    <button type="button" class="as-activer"
+                                            [class.off]="!s.active"
+                                            [disabled]="estEnRetrait(a.compte, s)"
+                                            nz-tooltip
+                                            [nzTooltipTitle]="s.active
+                                                ? 'Désactiver cet accès (préalable à sa suppression)'
+                                                : 'Réactiver cet accès'"
+                                            (click)="basculerActivation(a.compte, s)">
+                                        <i class="fa-solid"
+                                           [ngClass]="estEnRetrait(a.compte, s) ? 'fa-circle-notch fa-spin'
+                                               : (s.active ? 'fa-toggle-on' : 'fa-toggle-off')"></i>
+                                    </button>
+
+                                    <button type="button" class="as-retirer"
+                                            [class.verrouille]="s.active"
+                                            [disabled]="estEnRetrait(a.compte, s)"
+                                            nz-tooltip
+                                            [nzTooltipTitle]="s.active
+                                                ? 'Désactivez d’abord cet accès pour pouvoir le supprimer'
+                                                : 'Supprimer cet accès'"
+                                            (click)="retirerAccorde(a.compte, s)">
+                                        <i class="fa-solid"
+                                           [ngClass]="estEnRetrait(a.compte, s) ? 'fa-circle-notch fa-spin'
+                                               : (s.active ? 'fa-lock' : 'fa-xmark')"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="as-vide" *ngIf="!attributionsFiltrees.length">
+                                <app-feather-icon [icon]="'inbox'"></app-feather-icon>
+                                <span>{{ rechercheAttribution ? 'Aucun résultat'
+                                    : 'Aucun service attribué pour le moment' }}</span>
+                            </div>
+                        </ng-container>
+                    </div>
+                </div>
+
+            </app-card>
+        </div>
+    </div>
+</div>
+
+<!-- ══ BRANCHE RÉCURSIVE ══════════════════════════════
+     Deux étages dans le même gabarit : la société, qui range et dont la
+     case coche tous ses services, puis son organigramme jusqu'à la dernière
+     feuille. Une société ne produit aucune permission à elle seule. -->
+<ng-template #branche let-noeuds let-niveau="niveau">
+    <ng-container *ngFor="let n of noeuds">
+        <div class="as-ligne"
+             [class.parent]="n.enfants.length"
+             [class.as-ligne-societe]="n.type === 'societe'"
+             [style.padding-left.px]="14 + niveau * 22"
+             [title]="n.code || ''"
+             (click)="basculer(n)">
+
+            <button type="button" class="as-caret"
+                    *ngIf="n.enfants.length; else pasDeCaret"
+                    (click)="basculerRepli(n, $event)">
+                <i class="fa-solid fa-chevron-down" [class.replie]="estReplie(n)"></i>
+            </button>
+            <ng-template #pasDeCaret><span class="as-caret as-caret-vide"></span></ng-template>
+
+            <span class="as-case"
+                  [class.on]="estCoche(n)"
+                  [class.partiel]="!estCoche(n) && estPartiel(n)">
+                <i class="fa-solid"
+                   [class.fa-check]="estCoche(n)"
+                   [class.fa-minus]="!estCoche(n) && estPartiel(n)"></i>
+            </span>
+
+            <span class="as-societe-logo" [class.racine]="n.type === 'societe'">
+                <i class="fa-regular fa-building" *ngIf="n.type === 'societe'"></i>
+                <i class="fa-regular fa-folder-open"
+                   *ngIf="n.type === 'service' && n.enfants.length"></i>
+                <i class="fa-regular fa-id-badge"
+                   *ngIf="n.type === 'service' && !n.enfants.length"></i>
+            </span>
+
+            <span class="as-titre">{{ n.libelle || '—' }}</span>
+
+            <span class="as-code" *ngIf="n.code">{{ n.code }}</span>
+
+            <!-- Une société annonce combien de ses services sont accordés :
+                 repliée, c'est la seule indication disponible. -->
+            <span class="as-compteur" *ngIf="n.type === 'societe'">{{ compteurDe(n) }}</span>
+
+            <button type="button" class="as-branche" *ngIf="n.enfants.length"
+                    nz-tooltip
+                    [nzTooltipTitle]="n.type === 'societe'
+                        ? 'Cocher ou décocher tous les services de cette société'
+                        : 'Cocher ou décocher ce service et tous ceux qui en dépendent'"
+                    (click)="basculerBranche(n, $event)">
+                <i class="fa-solid fa-list-check"></i>
+            </button>
+        </div>
+
+        <ng-container *ngIf="n.enfants.length && !estReplie(n)">
+            <ng-container *ngTemplateOutlet="branche;
+                          context: { $implicit: n.enfants, niveau: niveau + 1 }">
+            </ng-container>
+        </ng-container>
+    </ng-container>
+</ng-template>

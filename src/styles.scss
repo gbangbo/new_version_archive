@@ -496,13 +496,31 @@ body.hide-app-footer .footer {
 .sidebar-wrapper.close_icon:hover .logo-icon-wrapper {
     display: none !important;
 }
+/* Le logo client est de provenance libre : PNG transparent, JPEG sur fond
+   blanc, photo recadrée… Posé tel quel sur le navy, il donnait un rectangle
+   blanc brut, de largeur variable selon la société. On reprend donc ici la
+   pastille blanche arrondie du bloc de marque déployé (.logo-badge dans
+   logo.component.scss) : même dessin replié ou déployé, carré de taille fixe
+   quel que soit le logo. */
+.sidebar-wrapper.close_icon .logo-icon-wrapper a {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 42px !important;
+    height: 42px !important;
+    padding: 4px !important;
+    border-radius: 11px !important;
+    background: #fff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important;
+    overflow: hidden !important;
+}
+
 .sidebar-wrapper .logo-icon-wrapper img.sidebar-logo-full {
-    width: auto !important;
-    height: auto !important;
-    max-height: 42px !important;      /* légèrement plus grand que l'ancienne icône (35px) */
-    max-width: 100% !important;       /* ne déborde jamais la largeur de la sidebar */
+    width: 100% !important;
+    height: 100% !important;
     object-fit: contain !important;
     display: block !important;
+    border-radius: 7px !important;
 }
 
 /* ══ POPUPS DU MODULE IMPUTATION (SweetAlert) ═══════════════════════════════
