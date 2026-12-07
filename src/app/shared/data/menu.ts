@@ -612,8 +612,8 @@ export const menuItems: Menu[] =
         // },
         {
             title: 'Gestion des notifications',
-            id: 'ged',
-            icon: 'ged',
+            id: 'notification',
+            icon: 'notification',
             type: 'sub',
             active: false,
             level: 1,
@@ -622,18 +622,23 @@ export const menuItems: Menu[] =
             badge_color: "success",
             children: [
                 {
-                    path: '/notification/societe',
-                    title: 'Suivi de document',
+                    path: '/notification/parametres-email',
+                    title: "Paramètres d'envoi",
                     type: 'link'
                 },
                 {
-                    path: '/notification/direction',
-                    title: 'Expression de besoin',
+                    path: '/notification/types-rappel',
+                    title: 'Types de rappel',
                     type: 'link'
                 },
                 {
-                    path: '/notification/direction',
-                    title: 'Article',
+                    path: '/notification/regles-rappel',
+                    title: 'Règles de rappel',
+                    type: 'link'
+                },
+                {
+                    path: '/notification/rappels-envoyes',
+                    title: 'Rappels envoyés',
                     type: 'link'
                 }
             ],

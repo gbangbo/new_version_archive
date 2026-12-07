@@ -1,0 +1,222 @@
+<div class="container main-setting">
+    <div class="grid grid-cols-12 card-gap">
+        <div class="col-span-12">
+            <app-card [border]="true" [padding]="false">
+
+                <div class="relative">
+
+                    <!-- ══ OVERLAY SPINNER ══════════════════════════════ -->
+                    <div *ngIf="isloading"
+                         class="absolute inset-0 flex justify-center items-center z-10 rounded-lg"
+                         style="background: rgba(248,250,252,0.85); backdrop-filter: blur(2px);">
+                        <div class="text-center">
+                            <div class="op-spinner"></div>
+                            <p class="mt-3" style="color:#64748b; font-size:13px; font-weight:600;">
+                                Chargement des données...
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pe-wrap" [class.op-loading]="isloading">
+
+                        <!-- ══ EN-TÊTE ══════════════════════════════════ -->
+                        <div class="pe-head">
+                            <div class="pe-head-icon">
+                                <i class="far fa-envelope"></i>
+                            </div>
+                            <div>
+                                <span class="pe-head-title">PARAMÈTRES D'ENVOI</span>
+                                <span class="pe-head-sub">
+                                    Compte utilisé pour expédier les rappels de la société
+                                </span>
+                            </div>
+                        </div>
+
+                        <form [formGroup]="validationForm" (ngSubmit)="submitForm()" class="custom-input">
+
+                            <div class="pe-alert" *ngIf="errorTexte">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ errorTexte }}
+                            </div>
+
+                            <!-- ── Serveur d'envoi ──────────────────────── -->
+                            <div class="pe-section">
+                                <span class="pe-section-title">Serveur d'envoi</span>
+
+                                <div class="grid grid-cols-12 gap-4">
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="host">Serveur SMTP
+                                            <span class="txt-danger">*</span>
+                                        </label>
+                                        <input class="form-control" id="host" type="text"
+                                               placeholder="Ex. : smtp.archivepro.ci"
+                                               formControlName="host"
+                                               [ngClass]="{ 'is-invalid': validationForm.controls['host'].touched && validationForm.controls['host'].invalid }">
+                                        @if (validationForm.controls['host'].touched && validationForm.controls['host'].errors?.['required']) {
+                                            <div class="invalid-feedback">Veuillez saisir le serveur SMTP.</div>
+                                        }
+                                    </div>
+
+                                    <div class="col-span-3 pe-col-side">
+                                        <label class="form-label" for="port">Port
+                                            <span class="txt-danger">*</span>
+                                        </label>
+                                        <input class="form-control" id="port" type="number" min="1"
+                                               placeholder="587" formControlName="port"
+                                               [ngClass]="{ 'is-invalid': validationForm.controls['port'].touched && validationForm.controls['port'].invalid }">
+                                        @if (validationForm.controls['port'].touched && validationForm.controls['port'].errors?.['required']) {
+                                            <div class="invalid-feedback">Veuillez saisir le port.</div>
+                                        }
+                                    </div>
+
+                                    <div class="col-span-3 pe-col-side">
+                                        <label class="form-label" for="timeout">Délai d'attente (s)</label>
+                                        <input class="form-control" id="timeout" type="number" min="1"
+                                               placeholder="30" formControlName="timeout">
+                                    </div>
+
+                                    <div class="col-span-12">
+                                        <label class="form-label">Chiffrement</label>
+                                        <div class="pe-radios">
+                                            <label class="pe-radio" [class.active]="validationForm.value.securite === 'tls'">
+                                                <input type="radio" formControlName="securite" value="tls"> TLS
+                                            </label>
+                                            <label class="pe-radio" [class.active]="validationForm.value.securite === 'ssl'">
+                                                <input type="radio" formControlName="securite" value="ssl"> SSL
+                                            </label>
+                                            <label class="pe-radio" [class.active]="validationForm.value.securite === 'aucune'">
+                                                <input type="radio" formControlName="securite" value="aucune"> Aucun
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ── Expéditeur ───────────────────────────── -->
+                            <div class="pe-section">
+                                <span class="pe-section-title">Expéditeur</span>
+
+                                <div class="grid grid-cols-12 gap-4">
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="from_email">Adresse d'expédition
+                                            <span class="txt-danger">*</span>
+                                        </label>
+                                        <input class="form-control" id="from_email" type="email"
+                                               placeholder="notifications@archivepro.ci"
+                                               formControlName="from_email"
+                                               [ngClass]="{ 'is-invalid': validationForm.controls['from_email'].touched && validationForm.controls['from_email'].invalid }">
+                                        @if (validationForm.controls['from_email'].touched && validationForm.controls['from_email'].errors?.['required']) {
+                                            <div class="invalid-feedback">Veuillez saisir l'adresse d'expédition.</div>
+                                        } @else if (validationForm.controls['from_email'].touched && validationForm.controls['from_email'].errors?.['email']) {
+                                            <div class="invalid-feedback">Cette adresse email n'est pas valide.</div>
+                                        }
+                                    </div>
+
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="from_name">Nom affiché</label>
+                                        <input class="form-control" id="from_name" type="text"
+                                               placeholder="Ex. : Service RH"
+                                               formControlName="from_name">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ── Authentification ─────────────────────── -->
+                            <div class="pe-section">
+                                <span class="pe-section-title">Authentification</span>
+
+                                <div class="grid grid-cols-12 gap-4">
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="username">Identifiant</label>
+                                        <input class="form-control" id="username" type="text"
+                                               placeholder="Souvent identique à l'adresse d'expédition"
+                                               formControlName="username"
+                                               autocomplete="off">
+                                    </div>
+
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="password">Mot de passe</label>
+                                        <div class="input-with-icon">
+                                            <input class="form-control" id="password"
+                                                   [type]="showPassword ? 'text' : 'password'"
+                                                   [placeholder]="validationForm.value.uidparametre ? 'Inchangé — saisir pour remplacer' : 'Mot de passe du compte'"
+                                                   formControlName="password"
+                                                   autocomplete="new-password">
+                                            <span class="password-toggle-icon"
+                                                  (click)="togglePasswordVisibility()"
+                                                  [title]="showPassword ? 'Masquer' : 'Afficher'">
+                                                <i [class]="showPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                                            </span>
+                                        </div>
+                                        <span class="pe-help">
+                                            Laissé vide, le mot de passe enregistré n'est pas remplacé.
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ── Destinataires permanents ─────────────── -->
+                            <div class="pe-section">
+                                <span class="pe-section-title">Destinataires permanents</span>
+
+                                <div class="grid grid-cols-12 gap-4">
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="email_drh">Adresse de la DRH</label>
+                                        <input class="form-control" id="email_drh" type="email"
+                                               placeholder="drh@archivepro.ci"
+                                               formControlName="email_drh"
+                                               [ngClass]="{ 'is-invalid': validationForm.controls['email_drh'].touched && validationForm.controls['email_drh'].invalid }">
+                                        @if (validationForm.controls['email_drh'].touched && validationForm.controls['email_drh'].errors?.['email']) {
+                                            <div class="invalid-feedback">Cette adresse email n'est pas valide.</div>
+                                        }
+                                    </div>
+
+                                    <div class="col-span-6 pe-col-half">
+                                        <label class="form-label" for="email_directrice">Adresse de la direction</label>
+                                        <input class="form-control" id="email_directrice" type="email"
+                                               placeholder="direction@archivepro.ci"
+                                               formControlName="email_directrice"
+                                               [ngClass]="{ 'is-invalid': validationForm.controls['email_directrice'].touched && validationForm.controls['email_directrice'].invalid }">
+                                        @if (validationForm.controls['email_directrice'].touched && validationForm.controls['email_directrice'].errors?.['email']) {
+                                            <div class="invalid-feedback">Cette adresse email n'est pas valide.</div>
+                                        }
+                                    </div>
+
+                                    <div class="col-span-12">
+                                        <span class="pe-help">
+                                            Ces adresses sont utilisées par les règles qui cochent
+                                            « La DRH » ou « La direction ».
+                                        </span>
+                                    </div>
+
+                                    <div class="col-span-12">
+                                        <button type="button" class="toggle-row"
+                                                [class.active]="validationForm.value.actif"
+                                                role="switch" [attr.aria-checked]="validationForm.value.actif"
+                                                (click)="validationForm.patchValue({actif: !validationForm.value.actif})">
+                                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                                            <span class="toggle-label">Envoi des notifications activé</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pe-footer">
+                                <button class="pe-btn pe-btn-cancel" type="button"
+                                        [disabled]="isloading || isSaving"
+                                        (click)="charger()">
+                                    Annuler les modifications
+                                </button>
+                                <button class="pe-btn pe-btn-confirm" type="submit" [disabled]="isSaving">
+                                    <i class="fa-solid" [ngClass]="isSaving ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                                    {{ isSaving ? 'Enregistrement…' : 'Enregistrer' }}
+                                </button>
+                            </div>
+                        </form>
+
+                    </div>
+                </div>
+
+            </app-card>
+        </div>
+    </div>
+</div>

@@ -2,6 +2,7 @@ import {AfterViewInit, Component, ElementRef, HostListener, OnInit} from '@angul
 import {CommonModule} from '@angular/common';
 import {FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
 import {Select2Module} from 'ng-select2-component';
+import {Select2OverlayWidthDirective} from '../../../shared/directives/select2-overlay-width.directive';
 import {NzSplitterModule} from 'ng-zorro-antd/splitter';
 import {NzTreeSelectModule} from 'ng-zorro-antd/tree-select';
 import {NzSelectModule} from 'ng-zorro-antd/select';
@@ -24,7 +25,7 @@ import Swal from 'sweetalert2';
     selector: 'app-excel-folder-to-pdf',
     imports: [
         CommonModule, FormsModule, ReactiveFormsModule,
-        Select2Module, NzSplitterModule, NzTreeSelectModule, NzSelectModule,
+        Select2Module, NzSplitterModule, NzTreeSelectModule, NzSelectModule, Select2OverlayWidthDirective,
     ],
     templateUrl: './excel-folder-to-pdf.component.html',
     styleUrl: './excel-folder-to-pdf.component.scss',

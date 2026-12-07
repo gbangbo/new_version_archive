@@ -2244,4 +2244,12 @@
 </defs>
 </symbol>
 
+<symbol id="stroke-notification" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.74 7.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 14 18 12.5 18 8Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10.27 21a2 2 0 0 0 3.46 0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+<symbol id="fill-notification" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.74 7.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 14 18 12.5 18 8Z"/>
+    <path d="M10.27 21a2 2 0 0 0 3.46 0h-3.46Z"/>
+</symbol>
 </svg>

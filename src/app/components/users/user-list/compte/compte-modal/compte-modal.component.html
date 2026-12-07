@@ -8,7 +8,7 @@
             <div class="fi-header-titles">
                 <span class="fi-title">
                     <i class="fa-solid fa-user-plus"></i>
-                    {{ validationForm.value.uid ? 'Modifier le compte' : 'Nouveau compte' }}
+                    {{ modeModification ? 'Modifier le compte' : 'Nouveau compte' }}
                 </span>
             </div>
             <button class="fi-close" type="button" (click)="closeModal()" title="Fermer">
@@ -75,7 +75,7 @@
                                 <div class="invalid-feedback"> Veuillez selectionner le role svp.</div>
                                 }
                             </div>
-                            <div class="col-span-12">
+                            <div class="col-span-12" *ngIf="!modeModification">
                                 <label class="form-label" for="password">
                                     Mot de passe
                                     <span class="text-muted">(facultatif)</span>
@@ -140,7 +140,7 @@
                                 </div>
                                 }
                             </div>
-                            <div class="col-span-12 mb-3">
+                            <div class="col-span-12 mb-3" *ngIf="!modeModification">
                                 <label class="form-label" for="confirmPassword">
                                     Confirmer le mot de passe
                                     <span class="text-muted">(facultatif)</span>
@@ -193,7 +193,7 @@
                 <button class="fi-btn fi-btn-cancel" type="button" (click)="closeModal()">Annuler</button>
                 <button class="fi-btn fi-btn-confirm" type="submit" [disabled]="isloading">
                     <i class="fa-solid" [ngClass]="isloading ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
-                    {{ isloading ? 'Enregistrement…' : (validationForm.value.uid ? 'Modifier' : 'Créer') }}
+                    {{ isloading ? 'Enregistrement…' : (modeModification ? 'Modifier' : 'Créer') }}
                 </button>
             </div>
         </form>

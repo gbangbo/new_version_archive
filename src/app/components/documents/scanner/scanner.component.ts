@@ -1,6 +1,7 @@
 import {Component, ViewChild, AfterViewInit, OnInit, OnDestroy, ChangeDetectorRef, ElementRef, HostListener} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {Select2Data, Select2Module} from "ng-select2-component";
+import {Select2OverlayWidthDirective} from "../../../shared/directives/select2-overlay-width.directive";
 import {Editor, NgxEditorModule} from "ngx-editor";
 import {addBlogCategory, blogType} from '../../../shared/data/blog';
 import {environment} from "../../../../environments/environment";
@@ -67,7 +68,7 @@ interface ExampleFlatNode {
 
 @Component({
     selector: 'app-scanner',
-    imports: [CommonModule, Select2Module,
+    imports: [CommonModule, Select2Module, Select2OverlayWidthDirective,
         NgxEditorModule,
         NzSplitterModule,
         NzIconModule,
@@ -279,6 +280,8 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
         fulltexts_docs: new FormControl('',),
         idproprietaire: new FormControl('',),
         sendmail: new FormControl<boolean>(false),
+        // Courriers uniquement : le document appelle-t-il une reponse ?
+        reponse_docs: new FormControl<boolean>(false),
         idcategories: new FormControl('',),
     })
     isSaving: boolean = false;
@@ -364,6 +367,7 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
             date_docs: doc?.date_docs ? new Date(doc.date_docs) : null,
             publishe: this.statutToCode(this.documentStatus),
             idcategories: doc?.datacategories?.uid || '',
+            reponse_docs: !!doc?.reponse_docs,
         });
 
         // Boîte (si archivage définitif) : on injecte l'option pour l'afficher
@@ -1400,10 +1404,18 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     }
 
+    /** Le type de document selectionne est-il un courrier ? */
+    get estCourrier(): boolean {
+        return !!(this.ligneTypeOfDoc as any)?.is_courriers;
+    }
+
     changeType(event: any) {
         this.ligneTypeOfDoc = [];
 
-        if (!event.value) return;
+        if (!event.value) {
+            this.validationForm.patchValue({reponse_docs: false});
+            return;
+        }
         this.showCatOrder('', event.value, '');
 
         this.ligneTypeOfDoc = this.dataTypeDocument.find((d: any) => d.uid == event.value);
@@ -1422,6 +1434,11 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.ligneTypeOfDoc.dataPro = this.ligneTypeOfDoc.dataPro.filter(
             (item: any) => !elementsARetirer.includes(item.lib_proprietes_docs)
         );
+
+        // Le champ « attend une reponse » ne vaut que pour les courriers
+        if (!this.estCourrier && this.validationForm.value.reponse_docs) {
+            this.validationForm.patchValue({reponse_docs: false});
+        }
     }
 
     capitalize(str: string | null | undefined): string {
@@ -1434,6 +1451,7 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.validationForm.reset({
             typeArchivage: 'courante',
             publishe: 0,
+            reponse_docs: false,
         });
         this.validationForm.markAsPristine();
         this.validationForm.markAsUntouched();
@@ -1505,7 +1523,8 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
             "publishe": this.statutToCode(this.documentStatus),
             "fulltexts_docs": "",
             "idproprietaire": 0,
-            "sendmail": this.validationForm.value.sendmail || false
+            "sendmail": this.validationForm.value.sendmail || false,
+            "reponse_docs": this.estCourrier && !!this.validationForm.value.reponse_docs
         }
         // Log d'action (construit avant reset du formulaire)
         const typeLabel = this.ligneTypeOfDoc?.libelle_type_docs

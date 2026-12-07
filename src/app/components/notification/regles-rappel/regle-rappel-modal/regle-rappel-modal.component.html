@@ -1,0 +1,150 @@
+<!-- ═══ MODAL : créer / modifier une règle de rappel de reprise ═════════ -->
+<div class="fi-backdrop">
+    <div class="fi-panel category-popup">
+        <div class="fi-header">
+            <div class="fi-header-titles">
+                <span class="fi-title">
+                    <i class="fa-regular fa-clock"></i>
+                    {{ validationForm.value.uid ? 'Modifier la règle' : 'Nouvelle règle de rappel' }}
+                </span>
+            </div>
+            <button class="fi-close" type="button" (click)="closeModal()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form [formGroup]="validationForm" (ngSubmit)="submitForm()">
+            <div class="fi-body custom-input">
+                <div class="fi-alert" *ngIf="errorTexte">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ errorTexte }}
+                </div>
+
+                <div class="grid grid-cols-12 gap-4">
+                    <div class="col-span-12 position-relative">
+                        <label class="form-label" for="type_absence">Type d'absence
+                            <span class="txt-danger">*</span>
+                        </label>
+                        <select2 [data]="dataTypesAbsence"
+                                 placeholder="Sélectionnez le type d'absence"
+                                 id="type_absence"
+                                 formControlName="type_absence"
+                                 [overlay]="true"
+                                 [resettable]="true"
+                                 [listPosition]="'below'"
+                                 [minCountForSearch]="1"
+                                 [resultMaxHeight]="'300px'"
+                                 noResultMessage="Aucune donnée trouvée"
+                                 class="raise-input-select"
+                                 [ngClass]="{ 'is-invalid': validationForm.controls['type_absence'].touched && validationForm.controls['type_absence'].errors?.['required'],
+                                              'is-valid': validationForm.controls['type_absence'].valid }">
+                        </select2>
+                        <div class="select-loader" *ngIf="loadingTypes">
+                            <i class="fas fa-spin fa-circle-notch"></i>
+                        </div>
+                        @if (validationForm.controls['type_absence'].touched && validationForm.controls['type_absence'].errors?.['required']) {
+                            <div class="invalid-feedback">Veuillez sélectionner le type d'absence.</div>
+                        }
+                    </div>
+
+                    <div class="col-span-6">
+                        <label class="form-label" for="jours_avant">Rappeler (jours avant)
+                            <span class="txt-danger">*</span>
+                        </label>
+                        <input class="form-control" id="jours_avant" type="number" min="0"
+                               placeholder="Ex. : 2" formControlName="jours_avant"
+                               [ngClass]="{ 'is-invalid': validationForm.controls['jours_avant'].touched && validationForm.controls['jours_avant'].errors?.['required'],
+                                            'is-valid': validationForm.controls['jours_avant'].valid }">
+                        @if (validationForm.controls['jours_avant'].touched && validationForm.controls['jours_avant'].errors?.['required']) {
+                            <div class="invalid-feedback">Veuillez saisir le nombre de jours.</div>
+                        }
+                    </div>
+
+                    <div class="col-span-6">
+                        <label class="form-label" for="frequence_jours">Répéter tous les (jours)</label>
+                        <input class="form-control" id="frequence_jours" type="number" min="0"
+                               placeholder="Ex. : 1" formControlName="frequence_jours">
+                    </div>
+
+                    <div class="col-span-6">
+                        <label class="form-label" for="heure_envoi">Heure d'envoi</label>
+                        <input class="form-control" id="heure_envoi" type="time"
+                               formControlName="heure_envoi">
+                    </div>
+
+                    <div class="col-span-12">
+                        <button type="button" class="toggle-row"
+                                [class.active]="validationForm.value.rappeler_apres_date"
+                                role="switch" [attr.aria-checked]="validationForm.value.rappeler_apres_date"
+                                (click)="basculer('rappeler_apres_date')">
+                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                            <span class="toggle-label">Continuer à rappeler après la date de reprise</span>
+                        </button>
+                    </div>
+
+                    <div class="col-span-12">
+                        <label class="form-label">Destinataires du rappel
+                            <span class="txt-danger">*</span>
+                        </label>
+
+                        <button type="button" class="toggle-row"
+                                [class.active]="validationForm.value.envoyer_agent"
+                                role="switch" [attr.aria-checked]="validationForm.value.envoyer_agent"
+                                (click)="basculer('envoyer_agent')">
+                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                            <span class="toggle-label">L'agent concerné</span>
+                        </button>
+
+                        <button type="button" class="toggle-row"
+                                [class.active]="validationForm.value.envoyer_remplacant"
+                                role="switch" [attr.aria-checked]="validationForm.value.envoyer_remplacant"
+                                (click)="basculer('envoyer_remplacant')">
+                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                            <span class="toggle-label">Son remplaçant</span>
+                        </button>
+
+                        <button type="button" class="toggle-row"
+                                [class.active]="validationForm.value.envoyer_drh"
+                                role="switch" [attr.aria-checked]="validationForm.value.envoyer_drh"
+                                (click)="basculer('envoyer_drh')">
+                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                            <span class="toggle-label">La DRH</span>
+                        </button>
+
+                        <button type="button" class="toggle-row"
+                                [class.active]="validationForm.value.envoyer_directrice"
+                                role="switch" [attr.aria-checked]="validationForm.value.envoyer_directrice"
+                                (click)="basculer('envoyer_directrice')">
+                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                            <span class="toggle-label">La direction</span>
+                        </button>
+
+                        <div class="invalid-feedback d-block" *ngIf="aucunDestinataire && errorTexte">
+                            Choisissez au moins un destinataire.
+                        </div>
+                        <span class="pe-help" *ngIf="!errorTexte">
+                            Les adresses de la DRH et de la direction viennent des paramètres d'envoi.
+                        </span>
+                    </div>
+
+                    <div class="col-span-12">
+                        <button type="button" class="toggle-row"
+                                [class.active]="validationForm.value.actif"
+                                role="switch" [attr.aria-checked]="validationForm.value.actif"
+                                (click)="basculer('actif')">
+                            <span class="toggle-track"><span class="toggle-knob"></span></span>
+                            <span class="toggle-label">Règle active</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fi-footer">
+                <button class="fi-btn fi-btn-cancel" type="button" (click)="closeModal()">Annuler</button>
+                <button class="fi-btn fi-btn-confirm" type="submit" [disabled]="isloading">
+                    <i class="fa-solid" [ngClass]="isloading ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                    {{ isloading ? 'Enregistrement…' : (validationForm.value.uid ? 'Modifier' : 'Créer') }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

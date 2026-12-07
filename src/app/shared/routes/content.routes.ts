@@ -314,7 +314,16 @@ export const content: Routes = [
         data: {
             breadcrumb: "Entité"
         },
-    }, {
+    },
+    {
+        path: 'notification',
+        canActivate: [AdminGuard, routeGuardService],
+        loadChildren: () => import('../../components/notification/notification.routes').then(r => r.notification),
+        data: {
+            breadcrumb: "Gestion des notifications"
+        },
+    },
+    {
         path: 'records-management',
         canActivate:[AdminGuard, routeGuardService],
         loadChildren: () => import('../../components/configuration/configuration.routes').then(r => r.configuration),

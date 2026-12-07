@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {Select2Data, Select2Module} from "ng-select2-component";
+import {Select2OverlayWidthDirective} from "../../../shared/directives/select2-overlay-width.directive";
 import {DropzoneConfigInterface, DropzoneModule, DropzoneDirective} from "ngx-dropzone-wrapper";
 import {Editor, NgxEditorModule} from "ngx-editor";
 import {CardComponent} from "../../../shared/components/ui/card/card.component";
@@ -108,7 +109,7 @@ interface ExampleFlatNode {
 
 @Component({
     selector: 'app-creer-un-document',
-    imports: [CommonModule, Select2Module,
+    imports: [CommonModule, Select2Module, Select2OverlayWidthDirective,
         DropzoneModule,
         NgxEditorModule,
         CardComponent,
@@ -454,6 +455,8 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         fulltexts_docs: new FormControl('',),
         idproprietaire: new FormControl('',),
         sendmail: new FormControl<boolean>(false),
+        // Courriers uniquement : le document appelle-t-il une reponse ?
+        reponse_docs: new FormControl<boolean>(false),
         idcategories: new FormControl('',),
     })
     isSaving: boolean = false;
@@ -599,6 +602,7 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             desc_docs: doc?.desc_docs || '',
             date_docs: this.parseDateDoc(doc?.date_docs || doc?.date_document),
             publishe: this.statutToCode(this.documentStatus),
+            reponse_docs: !!doc?.reponse_docs,
         });
 
         // Emplacement physique (site → rayon → boîte)
@@ -1070,7 +1074,10 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         this.layoutService.closeSidebar = window.innerWidth < 1200 ? true : this.sidebarAvant;
         window.removeEventListener('resize', this.ajusterHauteurCarte);
         // Le worker OCR porte un thread et quelques Mo de WASM : on le rend
-        try { this.ocrWorker?.terminate(); } catch { /* jamais créé */ }
+        try {
+            this.ocrWorker?.terminate();
+        } catch { /* jamais créé */
+        }
         this.ocrWorker = null;
         this.ocrWorkerPromesse = null;
         this.resizeObs?.disconnect();
@@ -1229,10 +1236,15 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             grouped
         );
 
-        // Fichiers non classés → dernier nœud
+        /* Fichiers non classés → dernier nœud. On AJOUTE à ses enfants : les
+           fichiers rangés dans ce nœud (datacats = la racine, cas par défaut
+           d'un téléversement) viennent d'y être injectés, les filtrer les
+           ferait disparaître de l'arbre. Dédoublonnage par uid par sécurité. */
         if (unassigned.length && tree.length) {
             const last = tree[tree.length - 1];
-            last.children = [...(last.children || []).filter((n: any) => !n.isFile), ...unassigned];
+            const enfants = [...(last.children || [])];
+            const dejaLa = new Set(enfants.filter((n: any) => n.isFile).map((n: any) => n.uid));
+            last.children = [...enfants, ...unassigned.filter((f: any) => !dejaLa.has(f.uid))];
         }
 
         this.treeData = tree;
@@ -1746,7 +1758,10 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         // répété) : on l'annule avant de repartir, sinon les deux couches se
         // superposent.
         if (this.textLayerTask) {
-            try { this.textLayerTask.cancel(); } catch { /* déjà terminé */ }
+            try {
+                this.textLayerTask.cancel();
+            } catch { /* déjà terminé */
+            }
             this.textLayerTask = null;
         }
         container.replaceChildren();
@@ -1770,7 +1785,8 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
                 viewport
             });
             this.textLayerTask = layer;
-            layer.render().catch(() => { /* rendu annulé */ });
+            layer.render().catch(() => { /* rendu annulé */
+            });
         }).catch(() => {
             // Page illisible côté texte : même traitement qu'un scan
             this.majDisponibiliteTexte(false);
@@ -1999,7 +2015,8 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
                 px[i] = px[i + 1] = px[i + 2] = ajuste;
             }
             ctx.putImageData(donnees, 0, 0);
-        } catch { /* canvas souillé : on envoie l'image telle quelle */ }
+        } catch { /* canvas souillé : on envoie l'image telle quelle */
+        }
 
         return cible;
     }
@@ -2113,7 +2130,11 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11
         ]);
         let simd = false;
-        try { simd = WebAssembly.validate(sondeSimd); } catch { simd = false; }
+        try {
+            simd = WebAssembly.validate(sondeSimd);
+        } catch {
+            simd = false;
+        }
         return simd
             ? 'assets/tesseract/tesseract-core-simd-lstm.js'
             : 'assets/tesseract/tesseract-core-lstm.js';
@@ -2410,12 +2431,19 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
                             value: d.datastype_document.uid
                         }
                     });
+
+                    console.log("this.dataTypeDocument ===", this.dataTypeDocument)
                 }
             })
             .catch((err) => {
                 this.loadingType = false;
             });
 
+    }
+
+    /** Le type de document selectionne est-il un courrier ? */
+    get estCourrier(): boolean {
+        return !!(this.ligneTypeOfDoc as any)?.is_courriers;
     }
 
     changeType(event: any) {
@@ -2446,6 +2474,11 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             );
         }
 
+        // Le champ « attend une reponse » ne vaut que pour les courriers
+        if (!this.estCourrier && this.validationForm.value.reponse_docs) {
+            this.validationForm.patchValue({reponse_docs: false});
+        }
+
         return this.showCatOrder('', event.value, '');
     }
 
@@ -2461,6 +2494,7 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         this.validationForm.reset({
             typeArchivage: 'courante',
             publishe: 0,
+            reponse_docs: false,
         });
         this.validationForm.markAsPristine();
         this.validationForm.markAsUntouched();
@@ -2516,7 +2550,7 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             "lib_docs": this.validationForm.value.lib_docs,
             "date_docs": moment(this.validationForm.value.date_docs).format('YYYY-MM-DD'),
             // En modification, date_sig porte la date du jour (date de reprise)
-            "date_sig":  moment().format('YYYY-MM-DD'),
+            "date_sig": moment().format('YYYY-MM-DD'),
             "desc_docs": this.validationForm.value.desc_docs,
             "etat_docs": 0,
             "active_docs": true,
@@ -2540,7 +2574,8 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             "publishe": this.statutToCode(this.documentStatus),
             "fulltexts_docs": "",
             "idproprietaire": 0,
-            "sendmail": this.validationForm.value.sendmail || false
+            "sendmail": this.validationForm.value.sendmail || false,
+            "reponse_docs": this.estCourrier && !!this.validationForm.value.reponse_docs
         }
         // Log d'action (construit avant reset du formulaire)
         const typeLabel = this.ligneTypeOfDoc?.libelle_type_docs
@@ -2554,12 +2589,13 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
 
         this.isloading = true;
         this.isSaving = true;
-        console.log("payload===",payload)
+        //console.log("payload===",payload)
         this.httService.postData(`${environment.api_url}api/:savedocuments`, payload, this.users?.access_token || '')
             .toPromise()
             .then((res: any) => {
                 this.isloading = false;
                 this.isSaving = false;
+                // console.log("res ::",res.body)
                 if (res.body.status || res.body.success) {
                     this.histoLog.log(actionLogs);
                     const wasEdit = this.isEdit;

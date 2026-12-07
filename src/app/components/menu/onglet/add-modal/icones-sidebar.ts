@@ -5,17 +5,18 @@
  * par `stroke-` ou `fill-` selon layoutService.config.settings.icon. Une icône n'est
  * donc sûre que si les DEUX variantes existent dans le sprite.
  *
- * Relevé du sprite : 69 identifiants en `stroke-`, 54 en `fill-`.
+ * Relevé du sprite : 70 identifiants en `stroke-`, 55 en `fill-`
+ * (`notification`, la cloche, a été ajoutée au sprite le 07/12/2026).
  */
 
-/** Les 48 icônes présentes dans les deux jeux : sûres quel que soit le thème. */
+/** Les 49 icônes présentes dans les deux jeux : sûres quel que soit le thème. */
 export const ICONES_SIDEBAR: string[] = [
     'animation', 'api', 'authenticate', 'blog', 'board', 'bonus-kit', 'bookmark', 'button',
     'calendar', 'charts', 'chat', 'coming-soon', 'contact', 'ecommerce', 'editors', 'email',
     'email-temp', 'error', 'faq', 'file', 'form', 'gallery', 'home', 'icons',
     'internationalization', 'job-search', 'knowledgebase', 'landing-page', 'layout',
-    'learning', 'maps', 'price', 'project', 'reports', 'sample-page', 'search', 'sitemap',
-    'social', 'starter-kit', 'subscribe', 'support-tickets', 'table', 'task', 'task-arrow',
+    'learning', 'maps', 'notification', 'price', 'project', 'reports', 'sample-page', 'search',
+    'sitemap', 'social', 'starter-kit', 'subscribe', 'support-tickets', 'table', 'task', 'task-arrow',
     'to-do', 'ui-kits', 'user', 'widget'
 ];
 

@@ -6,7 +6,7 @@ export const environment = {
     iv: cryptojs.enc.Utf8.parse('1234567890123456'),
 
     /**
-     * Serveur de Archives pro
+     * Serveur Archives pro
      */
     api_url: 'http://archivepro.ci:3500/parseur-awp/:',
     URL_API: 'http://api-ged.archivepro.ci/',
@@ -15,13 +15,20 @@ export const environment = {
      * La route qfricaine LRA
      * http://larouteafricaine.com:81/?utm_source=chatgpt.com
      */
-    // api_url: 'https://172.20.129.35/parseur-awp/:',
-    // URL_API: 'https://172.20.129.35/',
+    // api_url: 'http://172.20.129.35:3500/parseur-awp/:',
+    // URL_API: 'http://172.20.129.35/',
+
     /**
      * Ferkessédougou
      */
     // api_url: 'https://archivepro.conseiltchologo.local/parseur-awp/:',
     // URL_API: 'https://archivepro.conseiltchologo.local/',
+
+    /**
+     * EKDS
+     */
+    // api_url: 'http://192.168.1.65:3500/parseur-awp/:',
+    // URL_API: 'http://192.168.1.65/',
 
     CONFIG: {
         APP_NAME: 'ARCHIVE WEB PRO',

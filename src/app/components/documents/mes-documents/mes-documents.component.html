@@ -32,7 +32,10 @@
                                             <div>
                                                 <span class="op-toolbar-label">LISTE DES DOCUMENTS</span>
                                                 <span class="op-toolbar-count">
-                                                    {{ filteredData.length || 0 }} enregistrement(s)
+                                                    {{ total || 0 }} enregistrement(s)
+                                                    <ng-container *ngIf="searchValue">
+                                                        — {{ rowsPage.length }} trouvé(s) sur cette page
+                                                    </ng-container>
                                                 </span>
                                             </div>
                                         </div>
@@ -64,11 +67,11 @@
                                         </div>
 
                                         <button class="op-btn op-btn-outline"
-                                                nz-tooltip nzTooltipTitle="Exporter en Excel"
-                                                [disabled]="isloading || !filteredData.length"
-                                                (click)="exportToExcel(filteredData)">
-                                            <i class="fa-regular fa-file-excel"></i>
-                                            <span class="btn-label">Excel</span>
+                                                nz-tooltip nzTooltipTitle="Exporter toute la liste en Excel"
+                                                [disabled]="isloading || isExporting || !total"
+                                                (click)="exportExcel()">
+                                            <i class="fa-regular" [ngClass]="isExporting ? 'fa-circle-notch fa-spin' : 'fa-file-excel'"></i>
+                                            <span class="btn-label">{{ isExporting ? 'Export…' : 'Excel' }}</span>
                                         </button>
 
                                         <button class="op-btn op-btn-outline"
@@ -126,7 +129,7 @@
                                             </div>
 
                                             <!-- Empty state -->
-                                            <div *ngIf="!isloading && !filteredData.length" class="op-empty-state">
+                                            <div *ngIf="!isloading && !rowsPage.length" class="op-empty-state">
                                                 <app-feather-icon class="icon-inbox" [icon]="'inbox'"></app-feather-icon>
                                                 <span>Aucune donnée trouvée !</span>
                                                 <small *ngIf="searchValue">
@@ -149,10 +152,10 @@
                                 <!-- Footer : total + pagination, hors de la zone de défilement -->
                                 <div class="tree-table-footer">
                                     <span class="tt-total">
-                                        Total : <strong>{{ filteredData.length }}</strong> enregistrement(s)
+                                        Total : <strong>{{ total }}</strong> enregistrement(s)
                                     </span>
 
-                                    <div class="tt-pager" *ngIf="filteredData.length">
+                                    <div class="tt-pager" *ngIf="total">
                                         <select class="tt-pager-taille"
                                                 [ngModel]="pageSize"
                                                 (ngModelChange)="changerTaille($event)"

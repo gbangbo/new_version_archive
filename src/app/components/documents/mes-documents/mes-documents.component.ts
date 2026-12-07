@@ -1,4 +1,4 @@
-import {AfterViewInit, Component, ElementRef, HostListener, OnInit, ViewChild} from '@angular/core';
+import {AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild} from '@angular/core';
 import * as XLSX from 'xlsx';
 import {CardComponent} from "../../../shared/components/ui/card/card.component";
 import {CommonModule} from "@angular/common";
@@ -11,15 +11,7 @@ import {FeatherIconComponent} from "../../../shared/components/ui/feather-icon/f
 import moment from "moment";
 import {Router} from "@angular/router";
 import {DocActionMenuComponent} from "../../../shared/components/ui/doc-action-menu/doc-action-menu.component";
-
-interface RowData {
-    libelle_type_docs: string;
-    code_docs: string;
-    lib_docs: string;
-    date_docs: string;
-    code_boites: string;
-    color: string;
-}
+import {LayoutService} from "../../../shared/services/layout.service";
 
 @Component({
     selector: 'app-mes-documents',
@@ -34,7 +26,7 @@ interface RowData {
     templateUrl: './mes-documents.component.html',
     styleUrl: './mes-documents.component.scss',
 })
-export class MesDocumentsComponent implements OnInit, AfterViewInit {
+export class MesDocumentsComponent implements OnInit, AfterViewInit, OnDestroy {
     dataSociete: any = [];
 
     private users: any = [];
@@ -46,12 +38,21 @@ export class MesDocumentsComponent implements OnInit, AfterViewInit {
 
     // ── Données ──────────────────────────────────────────────
 
-    filteredData: RowData[] = [];
+    filteredData: any[] = [];
 
-    // ── Pagination (gabarit societe : pager maison dans le pied du tableau) ──
+    // ── Pagination servie par l'API ──────────────────────────────────
+    // `api/:savedocuments` renvoie count / current_page / page_size /
+    // total_pages et accepte `page` + `page_size` (100 au maximum).
     pageIndex = 1;
     pageSize = 10;
+    total = 0;
+    totalPages = 1;
     readonly taillesPage = [10, 20, 50, 100];
+    /** Plafond impose par l'API sur `page_size`. */
+    private readonly PAGE_SIZE_MAX = 100;
+    /** Lignes de la page courante, filtrees par la recherche. */
+    rowsPage: any[] = [];
+    isExporting = false;
 
     // ── Ascenseur horizontal dessiné (les barres natives sont masquées sur iOS) ──
     @ViewChild('tableWrap') tableWrap?: ElementRef<HTMLDivElement>;
@@ -66,63 +67,119 @@ export class MesDocumentsComponent implements OnInit, AfterViewInit {
 
     private dataBenef: any = [];
 
+    /** Etat de la barre laterale avant d'entrer ici, rendu en sortant. */
+    private sidebarAvant: boolean = true;
+
     constructor(private autor: Authorization,
-                private httService: HttpService, private router: Router) {
+                private httService: HttpService,
+                private router: Router,
+                private layoutService: LayoutService) {
 
     }
 
 
     ngOnInit(): void {
         window.scrollTo({top: 0, behavior: 'smooth'});
+
+        /* Meme repli que « Ajouter un document » : le tableau est large, la
+           barre laterale est repliee le temps de l'ecran. Le drapeau est pose
+           tout de suite, le changement visible attend le tour de boucle
+           suivant (closeSidebar est lie dans le gabarit du parent : NG0100). */
+        this.sidebarAvant = this.layoutService.closeSidebar;
+        this.layoutService.replierForce = true;
+        setTimeout(() => this.layoutService.closeSidebar = true);
+
         this.users = this.autor.getInfosUsers();
-        this.showDocument(this.users?.datasociete?.uid, this.users.uid);
+        this.chargerPage();
     }
 
-    // ── Recherche globale ─────────────────────────────────────
+    ngOnDestroy(): void {
+        // La barre laterale revient telle qu'elle etait avant d'entrer ici
+        this.layoutService.replierForce = false;
+        this.layoutService.closeSidebar = window.innerWidth < 1200 ? true : this.sidebarAvant;
+    }
+
+    /**
+     * Recherche : l'API ne propose pas de filtre plein texte sur cette liste,
+     * le filtre ne porte donc que sur la page affichée.
+     */
     onSearch(value: string): void {
-        const val = value.trim().toLowerCase();
-        this.filteredData = val
-            ? this.dataBenef.filter((row: any) =>
+        this.appliquerRecherche();
+        setTimeout(() => this.syncHScroll());
+    }
+
+    private appliquerRecherche(): void {
+        const val = (this.searchValue || '').trim().toLowerCase();
+        this.rowsPage = val
+            ? this.filteredData.filter((row: any) =>
                 Object.values(row).some(v => String(v).toLowerCase().includes(val))
             )
-            : [...this.dataBenef];
-        this.pageIndex = 1;               // une nouvelle recherche repart de la première page
-        setTimeout(() => this.syncHScroll());
+            : [...this.filteredData];
     }
 
     // ── Rechargement après suppression d'un document ──────────
     onDocDeleted(): void {
-        this.showDocument(this.users?.datasociete?.uid, this.users?.uid);
+        this.chargerPage();
     }
 
-    showDocument(idsociete: string = '', iduser_save: string = '') {
+    /** URL d'une page de la liste (mêmes filtres, pagination explicite). */
+    private buildUrl(page: number, pageSize: number): string {
+        const idsociete = this.users?.datasociete?.uid || this.users?.uidsociete || '';
+        const iduser_save = this.users?.uid || '';
+        return `${environment.api_url}api/:savedocuments`
+            + `?idsociete=${idsociete}&iduser_save=${iduser_save}`
+            + `&page=${page}&page_size=${pageSize}`;
+    }
+
+    /** Met une ligne de l'API au format du tableau. */
+    private mapRow(e: any): any {
+        return {
+            ...e,
+            libelle_type_docs: e?.datatype_document?.[0]?.libelle_type_docs || '',
+            code_boites: e?.databoites?.code_boites || '',
+            libelle_service: e?.dataservices?.[0]?.libelle || e?.dataservice?.libelle || '',
+            date_docs: e?.date_docs ? moment(e.date_docs).format('DD/MM/YYYY') : '',
+        };
+    }
+
+    /** Charge la page courante depuis le serveur. */
+    chargerPage(): void {
         this.isloading = true;
-        this.dataBenef = [];
-        this.filteredData = [];
-        this.httService.getData(`${environment.api_url}api/:savedocuments?idsociete=${idsociete}&iduser_save=${iduser_save}`, false, this.users?.access_token || '')
+        this.httService.getData(this.buildUrl(this.pageIndex, this.pageSize), false, this.users?.access_token || '')
             .toPromise()
             .then((res: any) => {
                 this.isloading = false;
-                if (res.body.status) {
-                    this.dataBenef = res.body.data.map((e: any) => {
-
-                        return {
-                            ...e,
-                            libelle_type_docs: `${e?.datatype_document ? e?.datatype_document[0]?.libelle_type_docs : ''}`,
-                            code_boites: `${e?.databoites?.code_boites}`,
-                            libelle_service: e?.dataservice?.libelle || '',
-                            date_docs: moment(e?.date_docs).format('DD/MM/YYYY')
-                        }
-                    });
-                    this.filteredData = [...this.dataBenef];
-                    this.pageIndex = 1;
+                const body = res?.body || {};
+                if (!(body.status || body.success)) {
+                    this.dataBenef = [];
+                    this.filteredData = [];
+                    this.rowsPage = [];
+                    this.total = 0;
+                    this.totalPages = 1;
+                    return;
                 }
+
+                const lignes = (body.data || []).map((e: any) => this.mapRow(e));
+                this.dataBenef = lignes;
+                this.filteredData = lignes;
+
+                // L'enveloppe de cet endpoint : count / current_page / total_pages.
+                this.total = Number(body.count ?? body.total ?? lignes.length) || 0;
+                this.pageIndex = Number(body.current_page ?? body.page ?? this.pageIndex) || 1;
+                this.totalPages = Number(body.total_pages)
+                    || Math.max(1, Math.ceil(this.total / Math.max(this.pageSize, 1)));
+
+                this.appliquerRecherche();
                 setTimeout(() => this.syncHScroll());
             })
-            .catch((err) => {
+            .catch(() => {
                 this.isloading = false;
+                this.dataBenef = [];
+                this.filteredData = [];
+                this.rowsPage = [];
+                this.total = 0;
+                this.totalPages = 1;
             });
-
     }
 
 
@@ -130,30 +187,59 @@ export class MesDocumentsComponent implements OnInit, AfterViewInit {
         this.router.navigate(['/documents/creer-un-document']);
     }
 
-    // ── Pagination ────────────────────────────────────────────
+    // ── Pagination (pilotee par le serveur) ───────────────────
     get nbPages(): number {
-        return Math.max(1, Math.ceil(this.filteredData.length / this.pageSize));
-    }
-
-    get rowsPage(): RowData[] {
-        const debut = (this.pageIndex - 1) * this.pageSize;
-        return this.filteredData.slice(debut, debut + this.pageSize);
+        return Math.max(1, this.totalPages || 1);
     }
 
     allerPage(page: number): void {
-        const cible = Math.min(Math.max(page, 1), this.nbPages);
+        const cible = Math.min(Math.max(page || 1, 1), this.nbPages);
         if (cible === this.pageIndex) return;
         this.pageIndex = cible;
-        setTimeout(() => this.syncHScroll());
+        this.chargerPage();
     }
 
     changerTaille(taille: number): void {
-        if (taille === this.pageSize) return;
-        this.pageSize = taille;
+        if (!taille || taille === this.pageSize) return;
+        this.pageSize = Math.min(taille, this.PAGE_SIZE_MAX);
         this.pageIndex = 1;
-        setTimeout(() => this.syncHScroll());
+        this.chargerPage();
     }
 
+
+    /**
+     * L'export porte sur la liste entiere, pas sur la seule page affichee :
+     * `page_size` etant plafonne a 100 par l'API, on parcourt les pages.
+     */
+    private async chargerToutesLesLignes(): Promise<any[]> {
+        const taille = this.PAGE_SIZE_MAX;
+        const pages = Math.max(1, Math.ceil((this.total || this.filteredData.length) / taille));
+        const tout: any[] = [];
+        for (let page = 1; page <= pages; page++) {
+            try {
+                const res: any = await this.httService
+                    .getData(this.buildUrl(page, taille), false, this.users?.access_token || '')
+                    .toPromise();
+                const body = res?.body || {};
+                if (!(body.status || body.success)) break;
+                tout.push(...(body.data || []).map((e: any) => this.mapRow(e)));
+                if (!(body.data || []).length) break;
+            } catch {
+                break;
+            }
+        }
+        return tout.length ? tout : [...this.filteredData];
+    }
+
+    async exportExcel(): Promise<void> {
+        if (this.isExporting) return;
+        this.isExporting = true;
+        const lignes = await this.chargerToutesLesLignes();
+        this.isExporting = false;
+        if (lignes.length) {
+            this.exportToExcel(lignes);
+        }
+    }
 
     exportToExcel(filteredData: any) {
         // Les colonnes exportées suivent celles du tableau.

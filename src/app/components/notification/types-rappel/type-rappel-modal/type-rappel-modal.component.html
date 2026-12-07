@@ -1,0 +1,62 @@
+<!-- ═══ MODAL : créer / modifier un type de rappel ══════════════════════ -->
+<div class="fi-backdrop">
+    <div class="fi-panel category-popup">
+        <div class="fi-header">
+            <div class="fi-header-titles">
+                <span class="fi-title">
+                    <i class="fa-regular fa-bell"></i>
+                    {{ validationForm.value.uid ? 'Modifier le type de rappel' : 'Nouveau type de rappel' }}
+                </span>
+            </div>
+            <button class="fi-close" type="button" (click)="closeModal()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form [formGroup]="validationForm" (ngSubmit)="submitForm()">
+            <div class="fi-body custom-input">
+                <div class="fi-alert" *ngIf="errorTexte">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ errorTexte }}
+                </div>
+
+                <div class="grid grid-cols-12 gap-4">
+                    <div class="col-span-12">
+                        <label class="form-label" for="code_type_rappel">Code
+                            <span class="txt-danger">*</span>
+                        </label>
+                        <input class="form-control" id="code_type_rappel" type="text"
+                               placeholder="Ex. : RAP_REPRISE"
+                               formControlName="code_type_rappel"
+                               [ngClass]="{ 'is-invalid': validationForm.controls['code_type_rappel'].touched && validationForm.controls['code_type_rappel'].errors?.['required'],
+                                            'is-valid': validationForm.controls['code_type_rappel'].valid }">
+                        @if (validationForm.controls['code_type_rappel'].touched && validationForm.controls['code_type_rappel'].errors?.['required']) {
+                            <div class="invalid-feedback">Veuillez saisir le code du type de rappel.</div>
+                        }
+                    </div>
+
+                    <div class="col-span-12">
+                        <label class="form-label" for="lib_type_rappel">Libellé
+                            <span class="txt-danger">*</span>
+                        </label>
+                        <input class="form-control" id="lib_type_rappel" type="text"
+                               placeholder="Ex. : Rappel de reprise de service"
+                               formControlName="lib_type_rappel"
+                               [ngClass]="{ 'is-invalid': validationForm.controls['lib_type_rappel'].touched && validationForm.controls['lib_type_rappel'].errors?.['required'],
+                                            'is-valid': validationForm.controls['lib_type_rappel'].valid }">
+                        @if (validationForm.controls['lib_type_rappel'].touched && validationForm.controls['lib_type_rappel'].errors?.['required']) {
+                            <div class="invalid-feedback">Veuillez saisir le libellé du type de rappel.</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="fi-footer">
+                <button class="fi-btn fi-btn-cancel" type="button" (click)="closeModal()">Annuler</button>
+                <button class="fi-btn fi-btn-confirm" type="submit" [disabled]="isloading">
+                    <i class="fa-solid" [ngClass]="isloading ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                    {{ isloading ? 'Enregistrement…' : (validationForm.value.uid ? 'Modifier' : 'Créer') }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

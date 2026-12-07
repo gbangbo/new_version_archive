@@ -128,7 +128,7 @@
                                         [listPosition]="'below'"
                                         (update)="changeSite($event)"
                                         [minCountForSearch]="1"
-                                        [resultMaxHeight]="'300'"
+                                        [resultMaxHeight]="'300px'"
                                         noResultMessage="Aucune donnée trouvée"
                                         class="raise-input-select"
                                         [ngClass]="{
@@ -159,7 +159,7 @@
                                         [listPosition]="'below'"
                                         (update)="changeRayon($event)"
                                         [minCountForSearch]="1"
-                                        [resultMaxHeight]="'300'"
+                                        [resultMaxHeight]="'300px'"
                                         noResultMessage="Aucune donnée trouvée"
                                         class="raise-input-select"
                                         [ngClass]="{
@@ -188,7 +188,7 @@
                                         [resettable]="true"
                                         [listPosition]="'below'"
                                         [minCountForSearch]="1"
-                                        [resultMaxHeight]="'300'"
+                                        [resultMaxHeight]="'300px'"
                                         noResultMessage="Aucune donnée trouvée"
                                         class="raise-input-select"
                                         [ngClass]="{
@@ -315,6 +315,17 @@
                                 </div>
                             </div>
 
+                            <!-- Courriers uniquement : le document attend-il une reponse ? -->
+                            <div class="col-span-12 mt-2" *ngIf="estCourrier">
+                                <button type="button" class="toggle-row"
+                                        [class.active]="validationForm.get('reponse_docs')?.value"
+                                        role="switch" [attr.aria-checked]="validationForm.get('reponse_docs')?.value"
+                                        (click)="validationForm.patchValue({reponse_docs: !validationForm.value.reponse_docs})">
+                                    <span class="toggle-track"><span class="toggle-knob"></span></span>
+                                    <span class="toggle-label">Ce document attend-il une réponse ?</span>
+                                </button>
+                            </div>
+
                             <div class="field-half">
                                 <label class="form-label" for="idcategories">Série
                                     <span class="txt-danger">*</span>
@@ -329,7 +340,7 @@
                                          [listPosition]="'below'"
                                          (update)="selectSerie($event)"
                                          [minCountForSearch]="1"
-                                         [resultMaxHeight]="'300'"
+                                         [resultMaxHeight]="'300px'"
                                          noResultMessage="Aucune donnée trouvée"
                                          class="raise-input-select" [ngClass]="{ 'is-invalid' : validationForm.controls['idcategories'].touched &&  validationForm.controls['idcategories'].errors?.['required'] , 'is-valid' : validationForm.controls['idcategories'].valid}">
 
@@ -360,7 +371,7 @@
                                 [listPosition]="'below'"
                                 (update)="changeType($event)"
                                 [minCountForSearch]="1"
-                                [resultMaxHeight]="'300'"
+                                [resultMaxHeight]="'300px'"
                                 noResultMessage="Aucune donnée trouvée"
                                 class="raise-input-select"
                                 [ngClass]="{
