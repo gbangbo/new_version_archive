@@ -1,0 +1,104 @@
+<div class="im-backdrop">
+    <div class="im-panel sp-panel">
+
+        <div class="im-header">
+            <div class="im-header-titles">
+                <span class="im-title"><i class="fa-solid fa-pen-nib"></i> {{ intitule }}</span>
+                <span class="im-subtitle">
+                    @if (nom) { Au nom de {{ nom }} } @else { Apposez votre tracé }
+                </span>
+            </div>
+            <button class="im-close" type="button" (click)="ferme.emit()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="im-body">
+            @if (erreur) {
+                <div class="im-alert">{{ erreur }}</div>
+            }
+
+            <div class="sp-onglets">
+                @if (specimen) {
+                    <button type="button" class="sp-onglet" [class.actif]="onglet === 'specimen'"
+                            (click)="changerOnglet('specimen')">
+                        <i class="fa-solid fa-bookmark"></i> Mon spécimen
+                    </button>
+                }
+                <button type="button" class="sp-onglet" [class.actif]="onglet === 'tracer'"
+                        (click)="changerOnglet('tracer')">
+                    <i class="fa-solid fa-signature"></i> Tracer
+                </button>
+                <button type="button" class="sp-onglet" [class.actif]="onglet === 'importer'"
+                        (click)="changerOnglet('importer')">
+                    <i class="fa-solid fa-image"></i> Importer une image
+                </button>
+            </div>
+
+            @if (onglet === 'specimen') {
+                <div class="sp-zone sp-zone-apercu">
+                    <img [src]="specimen" alt="Spécimen enregistré"/>
+                </div>
+                <p class="sp-aide">Le spécimen enregistré sur votre fiche sera apposé tel quel.</p>
+            }
+
+            @if (onglet === 'tracer') {
+                <div class="sp-zone">
+                    <canvas #toile class="sp-toile"
+                            (pointerdown)="commencer($event)"
+                            (pointermove)="tracer($event)"
+                            (pointerup)="terminer($event)"
+                            (pointercancel)="terminer($event)"
+                            (pointerleave)="terminer($event)"></canvas>
+                    <span class="sp-ligne-guide"></span>
+                </div>
+                <div class="sp-barre">
+                    <p class="sp-aide">Tracez à la souris, au doigt ou au stylet.</p>
+                    <button type="button" class="sp-lien" (click)="effacer()">
+                        <i class="fa-solid fa-eraser"></i> Effacer
+                    </button>
+                </div>
+            }
+
+            @if (onglet === 'importer') {
+                <div class="sp-zone sp-zone-apercu">
+                    @if (importee) {
+                        <img [src]="importee" alt="Image importée"/>
+                    } @else {
+                        <label class="sp-depot">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span>Choisir une image de votre {{ intitule.toLowerCase() }}</span>
+                            <small>PNG ou JPEG — le fond blanc est retiré automatiquement</small>
+                            <input type="file" accept="image/*" (change)="importer($event)" hidden/>
+                        </label>
+                    }
+                </div>
+                @if (importee) {
+                    <div class="sp-barre">
+                        <p class="sp-aide">Fond blanc retiré, image recadrée sur le tracé.</p>
+                        <button type="button" class="sp-lien" (click)="importee = ''">
+                            <i class="fa-solid fa-rotate-left"></i> Changer d'image
+                        </button>
+                    </div>
+                }
+            }
+
+            @if (onglet !== 'specimen') {
+                <label class="im-switch">
+                    <input type="checkbox" [(ngModel)]="enregistrerSpecimen" name="specimen"/>
+                    <span class="im-switch-box"><i class="fa-solid fa-check"></i></span>
+                    <span>Enregistrer comme spécimen pour mes prochaines signatures</span>
+                </label>
+            }
+        </div>
+
+        <div class="im-footer">
+            <button class="im-btn im-btn-cancel" type="button" (click)="ferme.emit()">Annuler</button>
+            <button class="im-btn im-btn-confirm" type="button"
+                    [disabled]="!peutValider" (click)="valider()">
+                <i class="fa-solid fa-check"></i> Valider
+            </button>
+        </div>
+
+    </div>
+</div>

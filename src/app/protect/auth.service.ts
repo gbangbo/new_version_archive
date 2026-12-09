@@ -50,13 +50,26 @@ export class routeGuardService implements CanActivate {
       return false;
     }
     let _d: any = this.aplatirMenu(users._menu)
-      .filter((d: any) => d.path == '/' + chPage || d.path === state.url);
+      .filter((d: any) => d.path == '/' + chPage
+        || d.path === state.url
+        || this.estLienProfond(state.url, d.path));
     if (_d.length != 0) {
       return true;
     } else {
       this.router.navigate(['/accueil']);
       return false;
     }
+  }
+
+  /**
+   * Lien profond vers un écran autorisé : /gec/imputation/<uid> relève de
+   * /gec/imputation. Sans cela, ouvrir une conversation par son URL renvoyait
+   * sur l'accueil, alors que l'écran lui-même est bien au menu du rôle.
+   */
+  private estLienProfond(url: string, path: string): boolean {
+    if (!path) return false;
+    const sansParametres = (url || '').split('?')[0].split('#')[0];
+    return sansParametres.startsWith(path + '/');
   }
 
   /* Déplie l'arbre du menu sur un seul niveau, parents compris. */

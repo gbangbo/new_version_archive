@@ -1,0 +1,327 @@
+<div class="im-backdrop">
+    <div class="im-panel cs-panel" [class.cs-panel-large]="etape === 4">
+
+        <div class="im-header">
+            <div class="im-header-titles">
+                <span class="im-title">
+                    <i class="fa-solid fa-file-signature"></i> Clôturer et mettre à la signature
+                </span>
+                <span class="im-subtitle">{{ imputation?.documentLabel || 'Imputation' }}</span>
+            </div>
+            <button class="im-close" type="button" (click)="fermer()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Fil des étapes : l'émetteur doit voir où il en est et ce qui reste. -->
+        <div class="cs-etapes">
+            @for (titre of ['Version finale', 'Signataires', 'Paraphe', 'Emplacements']; track titre; let i = $index) {
+                <div class="cs-etape" [class.actif]="etape === i + 1" [class.fait]="etape > i + 1">
+                    <span class="cs-puce">
+                        @if (etape > i + 1) { <i class="fa-solid fa-check"></i> } @else { {{ i + 1 }} }
+                    </span>
+                    <span class="cs-etape-nom">{{ titre }}</span>
+                </div>
+            }
+        </div>
+
+        <div class="im-body cs-body">
+            @if (erreur) {
+                <div class="im-alert">{{ erreur }}</div>
+            }
+
+            <!-- ══ 1 — la version finale ══════════════════════════════════ -->
+            @if (etape === 1) {
+                @if (!documents.length) {
+                    <div class="cs-vide">
+                        <i class="fa-regular fa-file-lines"></i>
+                        <p>Aucun document signable dans cette conversation.</p>
+                        <small>
+                            Déposez la version finale (Word ou PDF) dans le fil, puis relancez la clôture.
+                        </small>
+                    </div>
+
+                    <!-- Toutes les imputations ne débouchent pas sur un document
+                         à signer : la clôture ordinaire reste possible. -->
+                    <div class="im-section">
+                        <div class="im-section-title">
+                            <app-feather-icon [icon]="'flag'"></app-feather-icon> Clôturer sans signature
+                        </div>
+                        <textarea class="im-textarea" rows="2" name="motCloture"
+                                  [(ngModel)]="commentaireCloture"
+                                  placeholder="Conclusion du dossier…"></textarea>
+                        <button type="button" class="im-btn im-btn-confirm cs-bouton-seul"
+                                [disabled]="enCours" (click)="cloturerSansSignature()">
+                            <i class="fa-solid fa-flag-checkered"></i> Clôturer l'imputation
+                        </button>
+                    </div>
+                }
+
+                @if (choixEvident && documentChoisi) {
+                    <p class="cs-note">
+                        Un seul document a circulé dans cette conversation. La dernière version
+                        est retenue&nbsp;; dépliez l'historique pour en choisir une autre.
+                    </p>
+                }
+
+                @for (doc of documents; track doc.cle) {
+                    <div class="cs-doc" [class.choisi]="documentChoisi?.cle === doc.cle">
+                        <label class="cs-doc-tete" (click)="choisirDocument(doc)">
+                            <span class="cs-radio" [class.coche]="documentChoisi?.cle === doc.cle"></span>
+                            <i class="fa-regular cs-doc-ico"
+                               [class.fa-file-pdf]="doc.versions[0].fichier.extension === 'pdf'"
+                               [class.fa-file-word]="doc.versions[0].fichier.extension !== 'pdf'"></i>
+                            <span class="cs-doc-corps">
+                                <span class="cs-doc-nom">{{ doc.nom }}</span>
+                                <span class="cs-doc-meta">
+                                    dernière version : {{ doc.versions[0].auteur || '—' }}
+                                    — {{ doc.versions[0].date }}
+                                </span>
+                                @if (doc.versions[0].commentaire) {
+                                    <span class="cs-doc-mot">«&nbsp;{{ doc.versions[0].commentaire }}&nbsp;»</span>
+                                }
+                            </span>
+                        </label>
+
+                        @if (doc.versions.length > 1) {
+                            <button type="button" class="cs-lien" (click)="basculerVersions(doc.cle)">
+                                {{ doc.versions.length }} versions
+                                <i class="fa-solid" [class.fa-chevron-down]="!deplie(doc.cle)"
+                                   [class.fa-chevron-up]="deplie(doc.cle)"></i>
+                            </button>
+                        }
+
+                        @if (deplie(doc.cle)) {
+                            <div class="cs-versions">
+                                @for (v of doc.versions; track v.fichier.id) {
+                                    <label class="cs-version" [class.choisi]="estChoisie(v)"
+                                           (click)="choisirVersion(doc, v)">
+                                        <span class="cs-radio petit" [class.coche]="estChoisie(v)"></span>
+                                        <span class="cs-version-corps">
+                                            <span class="cs-version-tete">
+                                                {{ v.auteur || '—' }} — {{ v.date }}
+                                                @if (v.origine) {
+                                                    <em class="cs-badge">pièce d'origine</em>
+                                                }
+                                            </span>
+                                            @if (v.commentaire) {
+                                                <span class="cs-doc-mot">«&nbsp;{{ v.commentaire }}&nbsp;»</span>
+                                            }
+                                            <span class="cs-version-nom">{{ v.fichier.nom }}</span>
+                                        </span>
+                                    </label>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            }
+
+            <!-- ══ 2 — les signataires ════════════════════════════════════ -->
+            @if (etape === 2) {
+                <div class="im-section">
+                    <div class="im-section-title">
+                        <app-feather-icon [icon]="'users'"></app-feather-icon> Ajouter un signataire
+                    </div>
+                    <div class="cs-ajout">
+                        <nz-select class="cs-select" nzShowSearch nzAllowClear
+                                   nzPlaceHolder="Rechercher une personne…"
+                                   [nzLoading]="chargementComptes"
+                                   [(ngModel)]="compteAAjouter" name="compte">
+                            <nz-option *ngFor="let c of comptesDisponibles"
+                                       [nzLabel]="c.label" [nzValue]="c.value"></nz-option>
+                        </nz-select>
+                        <button type="button" class="im-btn im-btn-confirm"
+                                [disabled]="!compteAAjouter" (click)="ajouterSignataire()">
+                            <i class="fa-solid fa-plus"></i> Ajouter
+                        </button>
+                    </div>
+                </div>
+
+                <div class="im-section">
+                    <div class="im-section-title">
+                        <app-feather-icon [icon]="'list'"></app-feather-icon> Circuit
+                    </div>
+
+                    @if (!dossier.signataires.length) {
+                        <p class="cs-note">Aucun signataire pour l'instant.</p>
+                    }
+
+                    @for (s of dossier.signataires; track s.id) {
+                        <div class="cs-ligne">
+                            <span class="cs-rang" [style.background]="couleur(s)">{{ s.rang }}</span>
+                            <span class="cs-ligne-corps">
+                                <span class="cs-ligne-nom">{{ s.nom }}</span>
+                                <span class="cs-ligne-meta">{{ s.fonction || s.email || '—' }}</span>
+                            </span>
+                            <select class="cs-role" [ngModel]="s.role" name="role-{{ s.id }}"
+                                    (ngModelChange)="changerRole(s, $event)">
+                                @for (r of roles; track r) {
+                                    <option [value]="r">{{ roleLibelle(r) }}</option>
+                                }
+                            </select>
+                            <button type="button" class="cs-ico" (click)="monter(s)" title="Monter">
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </button>
+                            <button type="button" class="cs-ico" (click)="descendre(s)" title="Descendre">
+                                <i class="fa-solid fa-arrow-down"></i>
+                            </button>
+                            <button type="button" class="cs-ico cs-ico-danger" (click)="retirerSignataire(s)"
+                                    title="Retirer">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    }
+
+                    <div class="cs-ordre">
+                        <label class="cs-choix">
+                            <input type="radio" name="ordre" [checked]="dossier.ordre === 'SEQUENTIEL'"
+                                   (change)="changerOrdre('SEQUENTIEL')"/>
+                            <span>Séquentiel <em>chacun son tour</em></span>
+                        </label>
+                        <label class="cs-choix">
+                            <input type="radio" name="ordre" [checked]="dossier.ordre === 'PARALLELE'"
+                                   (change)="changerOrdre('PARALLELE')"/>
+                            <span>Parallèle <em>tous en même temps</em></span>
+                        </label>
+                    </div>
+
+                    <p class="cs-avertissement">
+                        <i class="fa-solid fa-circle-info"></i>
+                        L'ordre est enregistré et affiché, mais il n'est pas encore imposé&nbsp;:
+                        tant que le circuit n'est pas en place côté serveur, chacun peut signer
+                        sa place à tout moment.
+                    </p>
+                </div>
+            }
+
+            <!-- ══ 3 — le paraphe ═════════════════════════════════════════ -->
+            @if (etape === 3) {
+                <div class="im-section">
+                    <label class="im-switch cs-switch-grand">
+                        <input type="checkbox" [checked]="dossier.avecParaphe"
+                               (change)="basculerParaphe()" name="paraphe"/>
+                        <span class="im-switch-box"><i class="fa-solid fa-check"></i></span>
+                        <span>Soumettre le document au paraphe page par page</span>
+                    </label>
+                    <p class="cs-note">
+                        Tous les documents n'ont pas à être paraphés. Laissé décoché, le document
+                        part directement à la signature.
+                    </p>
+                </div>
+
+                @if (dossier.avecParaphe) {
+                    <div class="im-section">
+                        <div class="im-section-title">
+                            <app-feather-icon [icon]="'file-text'"></app-feather-icon> Pages à parapher
+                        </div>
+
+                        <label class="cs-choix">
+                            <input type="radio" name="portee" [checked]="porteeParaphe === 'toutes'"
+                                   (change)="changerPortee('toutes')"/>
+                            <span>Toutes les pages <em>{{ dossier.nombrePages }} page(s)</em></span>
+                        </label>
+                        <label class="cs-choix">
+                            <input type="radio" name="portee" [checked]="porteeParaphe === 'sauf-derniere'"
+                                   (change)="changerPortee('sauf-derniere')"/>
+                            <span>Toutes sauf la page de signature <em>la dernière</em></span>
+                        </label>
+                        <label class="cs-choix">
+                            <input type="radio" name="portee" [checked]="porteeParaphe === 'choix'"
+                                   (change)="changerPortee('choix')"/>
+                            <span>Sélection</span>
+                        </label>
+
+                        @if (porteeParaphe === 'choix') {
+                            <input class="im-input cs-pages" type="text"
+                                   [(ngModel)]="pagesSaisies" name="pages"
+                                   (ngModelChange)="recalculerPagesParaphe()"
+                                   placeholder="ex. 1-3, 7, 12-15"/>
+                        }
+
+                        <p class="cs-note">
+                            <strong>{{ nombrePagesParaphees }}</strong> page(s) seront paraphées.
+                        </p>
+                    </div>
+
+                    <div class="im-section">
+                        <div class="im-section-title">
+                            <app-feather-icon [icon]="'edit-3'"></app-feather-icon> Qui paraphe
+                        </div>
+                        @if (!listeParapheurs.length) {
+                            <p class="cs-note">Aucun parapheur : revenez à l'étape précédente.</p>
+                        }
+                        <div class="cs-parapheurs">
+                            @for (s of listeParapheurs; track s.id) {
+                                <span class="cs-parapheur" [style.border-color]="couleur(s)">
+                                    <em [style.color]="couleur(s)">{{ initiales(s) }}</em>
+                                    {{ s.nom }}
+                                </span>
+                            }
+                        </div>
+                        <p class="cs-note">
+                            Chacun paraphe les {{ nombrePagesParaphees }} pages en une fois&nbsp;;
+                            personne n'a à cliquer page par page.
+                        </p>
+                    </div>
+                }
+            }
+
+            <!-- ══ 4 — les emplacements ═══════════════════════════════════ -->
+            @if (etape === 4) {
+                <div class="cs-atelier">
+                    <div class="cs-aide-placement">
+                        <p>
+                            <i class="fa-solid fa-hand-pointer"></i>
+                            Faites glisser les cadres pour les placer, la poignée du coin pour
+                            les redimensionner. Les places sont déjà posées par défaut sur la
+                            dernière page.
+                        </p>
+                        <button type="button" class="cs-lien" (click)="reinitialiserPlaces()">
+                            <i class="fa-solid fa-rotate-left"></i> Replacer par défaut
+                        </button>
+                    </div>
+                    <app-signature-atelier
+                        [source]="pdfSource"
+                        [dossier]="dossier"
+                        [mode]="'placement'"></app-signature-atelier>
+                </div>
+            }
+        </div>
+
+        <div class="im-footer cs-footer">
+            @if (travail) {
+                <span class="cs-travail"><i class="fas fa-spin fa-circle-notch"></i> {{ travail }}</span>
+            }
+            <span class="cs-espace"></span>
+
+            @if (etape === 1 && documents.length) {
+                <button class="cs-lien cs-lien-pied" type="button" [disabled]="enCours"
+                        (click)="cloturerSansSignature()">
+                    Clôturer sans mise à la signature
+                </button>
+            }
+
+            @if (etape > 1) {
+                <button class="im-btn im-btn-cancel" type="button" [disabled]="enCours"
+                        (click)="precedent()">Précédent</button>
+            } @else {
+                <button class="im-btn im-btn-cancel" type="button" [disabled]="enCours"
+                        (click)="fermer()">Annuler</button>
+            }
+
+            @if (etape < 4) {
+                <button class="im-btn im-btn-confirm" type="button"
+                        [disabled]="enCours || !documents.length" (click)="suivant()">
+                    Suivant <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            } @else {
+                <button class="im-btn im-btn-confirm" type="button"
+                        [disabled]="enCours" (click)="valider()">
+                    <i class="fa-solid fa-flag-checkered"></i> Clôturer et mettre à la signature
+                </button>
+            }
+        </div>
+
+    </div>
+</div>

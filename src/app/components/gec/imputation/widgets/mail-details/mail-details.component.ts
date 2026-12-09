@@ -56,6 +56,8 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
   @Output() validerDemande = new EventEmitter<void>();
   @Output() cloturerDemande = new EventEmitter<void>();
   @Output() supprimerDemande = new EventEmitter<void>();
+  /** Ouverture de l'écran de signature sur une pièce du fil. */
+  @Output() signerDemande = new EventEmitter<ImputationFichier>();
 
   /** Transfert et traitement n'ont de sens que sur une imputation reçue. */
   @Input() actionsPossibles: boolean = false;
@@ -239,6 +241,41 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
    * celui qui appelle une action. Les précédents restent repliés, avec un
    * aperçu, pour qu'un long échange tienne à l'écran.
    */
+  // -- Mise à la signature ---------------------------------------------
+  /**
+   * Pièce du fil sur laquelle proposer la signature.
+   *
+   * Le circuit démarre à la clôture : c'est donc le dernier PDF déposé dans
+   * la conversation d'un dossier clos qui porte les places à remplir. Le
+   * calcul est fait dans `ngOnChanges`, jamais dans un getter — le gabarit
+   * interroge cette valeur pour chaque carte de chaque message, et une liste
+   * reconstruite à chaque détection de changement rend les boutons
+   * incliquables.
+   */
+  pieceASigner: string = '';
+
+  private dernierePdfDuFil(): string {
+    const messages = this.imputation?.messages || [];
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const pdf = (messages[i].fichiers || [])
+        .filter(f => (f.extension || '').toLowerCase() === 'pdf' && f.url);
+      if (pdf.length) return pdf[pdf.length - 1].id;
+    }
+    return '';
+  }
+
+  /** Vrai pour la seule pièce qui ouvre l'écran de signature. */
+  estASigner(piece: ImputationFichier): boolean {
+    return this.conversationCloturee
+      && !!this.pieceASigner
+      && piece?.id === this.pieceASigner;
+  }
+
+  ouvrirSignature(piece: ImputationFichier, evenement: Event): void {
+    evenement.stopPropagation();
+    this.signerDemande.emit(piece);
+  }
+
   ngOnChanges(changements: SimpleChanges): void {
     const evolution = changements['imputation'];
 
@@ -247,6 +284,13 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
     // ARRIVE / DEPART dépend aussi de `moi`, qui peut arriver après coup.
     if (evolution || changements['moi']) {
       this.etiquettes = construireEtiquettes(this.imputation, this.moi);
+    }
+
+    // Identifiant de la pièce sur laquelle proposer la signature, recalculé
+    // à chaque évolution du fil plutôt que lu par un getter : le gabarit
+    // interroge cette valeur pour chaque carte de chaque message.
+    if (evolution) {
+      this.pieceASigner = this.dernierePdfDuFil();
     }
 
     // Autre conversation : les éditions suivies ne la concernent plus.

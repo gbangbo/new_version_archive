@@ -1,7 +1,7 @@
 import {CommonModule} from '@angular/common';
 import {AfterViewInit, Component, ElementRef, QueryList, ViewChildren} from '@angular/core';
 import {FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
-import {Router, RouterModule} from '@angular/router';
+import {ActivatedRoute, Router, RouterModule} from '@angular/router';
 import {ToastrService} from 'ngx-toastr';
 import {HttpService} from "../../core/http.service";
 import {environment} from "../../../environments/environment";
@@ -9,6 +9,8 @@ import {cryptSession, decode64, decryptData, postDataCrypte} from "../../config/
 import {HttpClient, HttpHeaders} from "@angular/common/http";
 import Swal from "sweetalert2";
 import {Authorization} from "../../protect/authorization.service";
+
+import {PARAM_RETOUR, cheminDeRetour} from '../../protect/retour-url';
 
 @Component({
     selector: 'app-confirme-auth-otp',
@@ -32,8 +34,14 @@ export class ConfirmeAuthOtpComponent implements AfterViewInit {
     current: number;
     isDisabled: boolean = true;
 
+    /** Page visée par le lien d'origine, transmise par l'écran de connexion. */
+    private retour: string | null = null;
+
     constructor(public router: Router, private toast: ToastrService, private httService: HttpService,
-                private http: HttpClient, private autor: Authorization,) {
+                private http: HttpClient, private autor: Authorization,
+                private route: ActivatedRoute) {
+
+        this.retour = cheminDeRetour(this.route.snapshot.queryParamMap.get(PARAM_RETOUR));
 
         // const userDetails = localStorage.getItem('user');
         // if (userDetails?.length != null) {
@@ -164,7 +172,8 @@ export class ConfirmeAuthOtpComponent implements AfterViewInit {
                     if (!localStorage.getItem(environment.CONFIG.layout_name)) {
                         localStorage.setItem(environment.CONFIG.layout_name, 'dark-sidebar');
                     }
-                    this.router.navigate(["/accueil"]);
+                    // Comme à la connexion simple : on rend la main au lien.
+                    this.router.navigateByUrl(this.retour || "/accueil");
                 }
 
             })

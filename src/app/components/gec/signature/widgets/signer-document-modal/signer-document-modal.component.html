@@ -1,0 +1,203 @@
+<div class="im-backdrop">
+    <div class="im-panel sd-panel">
+
+        <div class="im-header">
+            <div class="im-header-titles">
+                <span class="im-title">
+                    <i class="fa-solid fa-file-signature"></i>
+                    {{ dossier?.documentNom || fichier?.nom || 'Document à signer' }}
+                </span>
+                <span class="im-subtitle">
+                    @if (dossier) {
+                        {{ dossier.nombrePages }} page(s) ·
+                        {{ resume.faits }} / {{ resume.total }} signature(s)
+                        @if (dossier.avecParaphe) { · paraphe sur {{ nombrePagesParaphees }} page(s) }
+                    } @else {
+                        Circuit de signature
+                    }
+                </span>
+            </div>
+            <button class="im-close" type="button" (click)="fermer()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="sd-corps">
+
+            @if (chargement) {
+                <div class="sd-attente">
+                    <i class="fas fa-spin fa-circle-notch"></i>
+                    <p>Ouverture du document…</p>
+                </div>
+            }
+
+            @if (!chargement && erreur && !dossier) {
+                <div class="sd-attente">
+                    <i class="fa-regular fa-circle-xmark sd-ico-erreur"></i>
+                    <p>{{ erreur }}</p>
+                </div>
+            }
+
+            @if (dossier && octets) {
+                <!-- Le document -->
+                <div class="sd-document">
+                    <app-signature-atelier
+                        [source]="octets"
+                        [dossier]="dossier"
+                        [mode]="'signature'"
+                        [monSignataire]="maLigne?.id || ''"
+                        (placeChoisie)="surPlace($event)"></app-signature-atelier>
+                </div>
+
+                <!-- Le panneau d'action -->
+                <aside class="sd-panneau">
+                    @if (erreur) {
+                        <div class="im-alert">{{ erreur }}</div>
+                    }
+
+                    @if (termine) {
+                        <div class="sd-fini">
+                            <i class="fa-solid fa-circle-check"></i>
+                            <span>Circuit terminé — toutes les signatures sont apposées.</span>
+                        </div>
+                    }
+
+                    @if (pourAutrui && ligneActive) {
+                        <div class="sd-avertissement">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <span>
+                                Vous n'êtes pas dans ce circuit. Vous vous apprêtez à apposer
+                                le geste de <strong>{{ ligneActive.nom }}</strong>.
+                            </span>
+                        </div>
+                    }
+
+                    <!-- Ce qu'on attend de la personne -->
+                    @if (ligneActive && !termine) {
+                        <div class="sd-bloc">
+                            <h4 class="sd-titre">Votre intervention</h4>
+
+                            @if (doitParapher(ligneActive)) {
+                                <button type="button" class="sd-action" [disabled]="enCours"
+                                        (click)="ouvrirPad(ligneActive, 'PARAPHE')">
+                                    <span class="sd-action-num">1</span>
+                                    <span class="sd-action-corps">
+                                        <strong>Parapher les {{ nombrePagesParaphees }} pages</strong>
+                                        <em>en une seule fois</em>
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right"></i>
+                                </button>
+                            }
+
+                            @if (doitSigner(ligneActive)) {
+                                <button type="button" class="sd-action" [disabled]="enCours"
+                                        (click)="ouvrirPad(ligneActive, 'SIGNATURE')">
+                                    <span class="sd-action-num">
+                                        {{ doitParapher(ligneActive) ? 2 : 1 }}
+                                    </span>
+                                    <span class="sd-action-corps">
+                                        <strong>Signer le document</strong>
+                                        <em>places surlignées dans la page</em>
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right"></i>
+                                </button>
+                            }
+
+                            @if (!doitParapher(ligneActive) && !doitSigner(ligneActive)) {
+                                <p class="sd-note">
+                                    Rien n'est attendu de {{ ligneActive.nom }} sur ce document.
+                                </p>
+                            }
+                        </div>
+                    }
+
+                    <!-- Le circuit -->
+                    <div class="sd-bloc">
+                        <h4 class="sd-titre">
+                            Circuit
+                            <em>{{ dossier.ordre === 'SEQUENTIEL' ? 'séquentiel' : 'parallèle' }}</em>
+                        </h4>
+
+                        @for (s of signataires; track s.id) {
+                            <div class="sd-ligne" [class.moi]="s.id === maLigne?.id">
+                                <span class="sd-pastille" [style.background]="couleur(s)">
+                                    {{ initiales(s) }}
+                                </span>
+                                <span class="sd-ligne-corps">
+                                    <span class="sd-ligne-nom">{{ s.nom }}</span>
+                                    <span class="sd-ligne-meta">{{ s.fonction || s.email || '—' }}</span>
+                                    @if (s.statut === 'REFUSE') {
+                                        <span class="sd-motif">Refus : {{ s.motifRefus }}</span>
+                                    }
+                                </span>
+                                <span class="sd-etat"
+                                      [class.ok]="s.statut === 'SIGNE'"
+                                      [class.ko]="s.statut === 'REFUSE'"
+                                      [class.part]="s.statut === 'PARAPHE'">
+                                    @switch (s.statut) {
+                                        @case ('SIGNE') { <i class="fa-solid fa-check"></i> signé }
+                                        @case ('PARAPHE') { <i class="fa-solid fa-pen-fancy"></i> paraphé }
+                                        @case ('REFUSE') { <i class="fa-solid fa-xmark"></i> refusé }
+                                        @default { en attente }
+                                    }
+                                </span>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Refus -->
+                    @if (ligneActive && !termine) {
+                        <div class="sd-bloc">
+                            @if (!refusOuvert) {
+                                <button type="button" class="sd-refus-lien" [disabled]="enCours"
+                                        (click)="refusOuvert = true">
+                                    <i class="fa-solid fa-ban"></i> Refuser de signer
+                                </button>
+                            } @else {
+                                <h4 class="sd-titre">Motif du refus</h4>
+                                <textarea class="im-textarea" rows="3" [(ngModel)]="motifRefus"
+                                          name="motif"
+                                          placeholder="Ce qui empêche la signature…"></textarea>
+                                <div class="sd-refus-boutons">
+                                    <button type="button" class="im-btn im-btn-cancel"
+                                            (click)="refusOuvert = false; motifRefus = ''">
+                                        Annuler
+                                    </button>
+                                    <button type="button" class="im-btn sd-btn-refus"
+                                            [disabled]="enCours || !motifRefus.trim()"
+                                            (click)="refuser()">
+                                        Confirmer le refus
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </aside>
+            }
+        </div>
+
+        <div class="im-footer sd-footer">
+            @if (travail) {
+                <span class="sd-travail"><i class="fas fa-spin fa-circle-notch"></i> {{ travail }}</span>
+            }
+            <span class="sd-espace"></span>
+            @if (octets) {
+                <button class="im-btn im-btn-cancel" type="button" (click)="telecharger()">
+                    <i class="fa-solid fa-download"></i> Télécharger
+                </button>
+            }
+            <button class="im-btn im-btn-confirm" type="button" [disabled]="enCours"
+                    (click)="fermer()">Fermer</button>
+        </div>
+
+    </div>
+</div>
+
+@if (pad) {
+    <app-signature-pad
+        [intitule]="pad.type === 'PARAPHE' ? 'Paraphe' : 'Signature'"
+        [nom]="pad.ligne.nom"
+        [specimen]="specimen(pad.type)"
+        (valide)="appliquer($event)"
+        (ferme)="pad = null"></app-signature-pad>
+}

@@ -1,11 +1,12 @@
 import {CommonModule} from '@angular/common';
 import {Component, OnDestroy, OnInit} from '@angular/core';
 import {FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
-import {Router, RouterModule} from '@angular/router';
+import {ActivatedRoute, Router, RouterModule} from '@angular/router';
 import {ToastrService} from 'ngx-toastr';
 import {HttpService} from "../../core/http.service";
 import {environment} from "../../../environments/environment";
 import {cryptSession, decode64} from "../../config/config";
+import {PARAM_RETOUR, cheminDeRetour, parametresRetour} from "../../protect/retour-url";
 
 @Component({
     selector: 'app-login',
@@ -23,7 +24,16 @@ export class LoginComponent implements OnInit, OnDestroy {
     errorTexte: string = "";
 
 
-    constructor(public router: Router, private toast: ToastrService, private httService: HttpService) {
+    /**
+     * Page demandée avant la connexion, posée par AdminGuard. Elle est lue ici
+     * une fois pour toutes : la session est effacée juste après, mais le
+     * paramètre d'URL, lui, reste.
+     */
+    private retour: string | null = null;
+
+    constructor(public router: Router, private toast: ToastrService, private httService: HttpService,
+                private route: ActivatedRoute) {
+        this.retour = cheminDeRetour(this.route.snapshot.queryParamMap.get(PARAM_RETOUR));
         localStorage.removeItem('user');
         sessionStorage.removeItem('_temp_');
         sessionStorage.removeItem(environment.CONFIG.APP_TOKEN_NAME);
@@ -90,7 +100,8 @@ export class LoginComponent implements OnInit, OnDestroy {
 
                             const mapSessionTemp = cryptSession(JSON.stringify(mapDataTemp), decode64(environment.CONFIG.APP_PASS));
                             sessionStorage.setItem(`_temp_`, mapSessionTemp);
-                            this.router.navigate(["/auth/confirme-auth-otp"]);
+                            // La destination passe l'étape OTP avec l'utilisateur.
+                            this.router.navigate(["/auth/confirme-auth-otp"], parametresRetour(this.retour));
                             return;
                         }
 
@@ -145,7 +156,9 @@ export class LoginComponent implements OnInit, OnDestroy {
                         if (!localStorage.getItem(environment.CONFIG.layout_name)) {
                             localStorage.setItem(environment.CONFIG.layout_name, 'dark-sidebar');
                         }
-                        this.router.navigate(["/accueil"]);
+                        // Lien profond suivi jusqu'au bout : on reprend le
+                        // parcours là où il avait été interrompu.
+                        this.router.navigateByUrl(this.retour || "/accueil");
                     } else {
                         this.loading = false;
                         this.toast.error(`${res?.body?.message || 'Une erreur est survenue.'} `, '',

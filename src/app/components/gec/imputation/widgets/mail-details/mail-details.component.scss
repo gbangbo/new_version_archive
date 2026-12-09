@@ -1056,3 +1056,16 @@
         display: none;
     }
 }
+
+/* Mise à la signature. Teinte distincte de « Modifier » : les deux boutons
+   peuvent se côtoyer sur la même carte, et confondre « éditer sur mon poste »
+   avec « signer » n'aurait rien d'anodin. */
+.imput-piece-signer {
+    border-color: rgba(5, 150, 105, 0.3);
+    background: rgba(5, 150, 105, 0.09);
+    color: #047857;
+
+    &:hover {
+        background: rgba(5, 150, 105, 0.18);
+    }
+}

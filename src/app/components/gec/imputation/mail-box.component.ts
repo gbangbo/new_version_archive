@@ -1,5 +1,6 @@
 import {CommonModule} from '@angular/common';
 import {Component, OnDestroy, OnInit} from '@angular/core';
+import {ActivatedRoute, Router} from '@angular/router';
 import {Subject, takeUntil} from 'rxjs';
 import {ToastrService} from 'ngx-toastr';
 import Swal from 'sweetalert2';
@@ -10,6 +11,8 @@ import {MailDetailsComponent} from "./widgets/mail-details/mail-details.componen
 import {MailHeaderComponent} from "./widgets/mail-header/mail-header.component";
 import {SidebarComponent} from "./widgets/sidebar/sidebar.component";
 import {TransfertModalComponent} from "./widgets/transfert-modal/transfert-modal.component";
+import {ClotureSignatureModalComponent} from "../signature/widgets/cloture-signature-modal/cloture-signature-modal.component";
+import {SignerDocumentModalComponent} from "../signature/widgets/signer-document-modal/signer-document-modal.component";
 import {emailSidebar} from '../../../shared/data/email';
 import {OPTIONS_POPUP, echapper} from './imputation-popup';
 import {Emails} from '../../../shared/interface/email';
@@ -22,7 +25,6 @@ import {
     Imputation,
     IMPUTATION_LIRE_URL,
     IMPUTATION_MESSAGE_URL,
-    IMPUTATION_CLOTURE_URL,
     IMPUTATION_TRAITEMENT_URL,
     IMPUTATION_URL,
     IMPUTATION_VALIDATION_URL,
@@ -31,6 +33,7 @@ import {
     estCloturee,
     estValidee,
     lecturePour,
+    ImputationFichier,
     listeImputationsUrl,
     mapImputation,
     niveauPriorite,
@@ -72,7 +75,8 @@ interface ImputationVue extends Emails {
 @Component({
     selector: 'app-mail-box',
     imports: [CommonModule, SidebarComponent, MailHeaderComponent, SvgIconComponent,
-        FeatherIconComponent, MailDetailsComponent, TransfertModalComponent],
+        FeatherIconComponent, MailDetailsComponent, TransfertModalComponent,
+        ClotureSignatureModalComponent, SignerDocumentModalComponent],
     templateUrl: './mail-box.component.html',
     styleUrl: './mail-box.component.scss'
 })
@@ -106,11 +110,15 @@ export class MailBoxComponent implements OnInit, OnDestroy {
         private httService: HttpService,
         private toast: ToastrService,
         private tempsReel: ImputationTempsReelService,
+        private route: ActivatedRoute,
+        private router: Router,
     ) {
     }
 
     ngOnInit(): void {
         this.users = this.autor.getInfosUsers();
+        this.uidUrl = this.route.snapshot.paramMap.get('uid');
+        this.suivreUrl();
         this.charger();
         this.ecouterTempsReel();
         // L'utilisateur est sur la liste : le titre de l'onglet n'a plus à
@@ -254,6 +262,137 @@ export class MailBoxComponent implements OnInit, OnDestroy {
         this.charger();
     }
 
+    // ── Lien profond ──────────────────────────────────────────────────
+    /**
+     * Format d'URL d'une conversation : /gec/imputation/<uid de l'imputation>.
+     * Sans uid, c'est la liste. L'URL suit ce qui est affiché, donc elle se
+     * copie dans la barre d'adresse, se met en favori et s'envoie par mail ;
+     * le bouton Précédent du navigateur revient à la liste.
+     *
+     * `uidUrl` est la conversation que l'URL demande. On la tient à jour nous
+     * mêmes AVANT de naviguer : la souscription peut ainsi ignorer les
+     * changements d'URL que nous venons de provoquer et ne réagir qu'à ceux
+     * qui viennent de l'extérieur (lien collé, bouton Précédent).
+     */
+    private uidUrl: string | null = null;
+
+    private suivreUrl(): void {
+        this.route.paramMap
+            .pipe(takeUntil(this.detruit$))
+            .subscribe(params => {
+                const uid = params.get('uid');
+                if (uid === this.uidUrl) return;
+
+                this.uidUrl = uid;
+                if (!uid) {
+                    this.fermerLecture(false);
+                    return;
+                }
+                // Pendant le chargement initial, c'est `charger` qui ouvrira :
+                // la liste n'existe pas encore.
+                if (!this.isLoading) this.appliquerUidUrl();
+            });
+    }
+
+    /** Ouvre la conversation demandée par l'URL, une fois la liste chargée. */
+    private appliquerUidUrl(): void {
+        const uid = this.uidUrl;
+        if (!uid) return;
+
+        const vue = this.emails.find(e => e.imputation.uid === uid);
+        if (vue) {
+            // Déjà sous les yeux de l'utilisateur : après un rechargement de
+            // la liste, il suffit de repointer le volet de lecture sur la
+            // nouvelle référence. Repasser par `openEmail` rouvrirait la
+            // conversation côté socket et rejouerait l'accusé de lecture.
+            if (this.isOpenMail && this.currentMailDetails?.imputation?.uid === uid) {
+                this.currentMailDetails = vue;
+                return;
+            }
+            this.ouvrirDansLaListe(vue);
+            return;
+        }
+        // Absente des trois dossiers chargés : avant de conclure que le lien
+        // est mort, on la demande au serveur — une imputation reçue en copie
+        // ou rangée ailleurs reste légitime.
+        this.chargerIsolee(uid);
+    }
+
+    /**
+     * Se place sur le bon onglet et la bonne page avant d'ouvrir : à la
+     * fermeture du volet de lecture, l'utilisateur retombe sur la liste qui
+     * contient l'imputation, pas sur « Reçues » page 1.
+     */
+    private ouvrirDansLaListe(vue: ImputationVue): void {
+        this.currentTab = vue.is_trash ? 'trash' : (vue.is_send ? 'sent' : 'inbox');
+        this.pages[this.currentTab] = this.pageDe(vue);
+        this.openEmail(vue);
+    }
+
+    /** Page du dossier courant où se trouve la ligne (1 si elle est filtrée). */
+    private pageDe(vue: ImputationVue): number {
+        const rang = this.listeComplete.findIndex(e => e.imputation.uid === vue.imputation.uid);
+        return rang < 0 ? 1 : Math.floor(rang / TAILLE_PAGE) + 1;
+    }
+
+    /**
+     * Imputation demandée par l'URL mais absente de la liste : on la charge
+     * seule et on l'ajoute. Le prochain chargement complet remettra de l'ordre,
+     * `charger` réécrivant `emails` entièrement.
+     */
+    private chargerIsolee(uid: string): void {
+        const token = this.users?.access_token || '';
+
+        this.chargerAnnuaire(token)
+            .then(annuaire => this.appeler(listeImputationsUrl({uid}), token, annuaire))
+            .then(resultats => {
+                const trouvee = resultats.find(i => i.uid === uid);
+                if (!trouvee) {
+                    this.lienInvalide();
+                    return;
+                }
+                const envoyee = trouvee.expediteur?.uid === this.monUid;
+                const vue = this.versVue(trouvee, 3000, {is_send: envoyee, is_trash: false});
+                this.emails = [...this.emails, vue];
+                this.getTotalEmails();
+                this.ouvrirDansLaListe(vue);
+            })
+            .catch(() => this.lienInvalide());
+    }
+
+    private lienInvalide(): void {
+        this.toast.error(
+            "Cette imputation n'existe plus ou ne vous est pas accessible.",
+            'Lien invalide'
+        );
+        this.synchroniserUrl(null);
+    }
+
+    /**
+     * Met l'URL en accord avec ce qui est affiché. Le matcher de `gec.routes`
+     * fait tenir la liste et la conversation dans une seule route : la
+     * navigation ne détruit donc pas le composant, elle ne fait que changer
+     * `uid`.
+     */
+    private synchroniserUrl(uid: string | null): void {
+        if (this.uidUrl === uid) return;
+        this.uidUrl = uid;
+        this.router.navigate(uid ? ['/gec/imputation', uid] : ['/gec/imputation']);
+    }
+
+    /**
+     * Fermeture du volet de lecture, d'où qu'elle vienne : changement
+     * d'onglet, de page, recherche, bouton Retour ou Précédent du navigateur.
+     * `avecUrl` est faux quand c'est justement l'URL qui a changé la première.
+     */
+    private fermerLecture(avecUrl: boolean = true): void {
+        this.isOpenMail = false;
+        if (this.currentMailDetails) {
+            this.tempsReel.fermerConversation(this.currentMailDetails.imputation.uid);
+        }
+        if (avecUrl) this.synchroniserUrl(null);
+    }
+
     // ── Chargement ────────────────────────────────────────────────────
     /** Les trois vues sont chargées d'un coup : le changement d'onglet reste
      *  instantané et les compteurs de la sidebar sont justes dès l'affichage. */
@@ -280,6 +419,8 @@ export class MailBoxComponent implements OnInit, OnDestroy {
                 ];
                 this.isLoading = false;
                 this.getTotalEmails();
+                // Lien profond : la liste est là, on peut ouvrir.
+                this.appliquerUidUrl();
                 if (apres) apres();
             })
             .catch(() => {
@@ -501,7 +642,7 @@ export class MailBoxComponent implements OnInit, OnDestroy {
 
     handleCurrentTab(value: string) {
         this.currentTab = value;
-        this.isOpenMail = false;
+        if (this.isOpenMail) this.fermerLecture();
     }
 
     getTotalEmails() {
@@ -555,14 +696,14 @@ export class MailBoxComponent implements OnInit, OnDestroy {
     pagePrecedente(): void {
         if (this.page > 1) {
             this.pages[this.currentTab] = this.page - 1;
-            this.isOpenMail = false;
+            if (this.isOpenMail) this.fermerLecture();
         }
     }
 
     pageSuivante(): void {
         if (this.fin < this.total) {
             this.pages[this.currentTab] = this.page + 1;
-            this.isOpenMail = false;
+            if (this.isOpenMail) this.fermerLecture();
         }
     }
 
@@ -617,7 +758,7 @@ export class MailBoxComponent implements OnInit, OnDestroy {
         // Les résultats forment une nouvelle liste : on repart de sa page 1.
         this.pages[this.currentTab] = 1;
         // Le volet de lecture pourrait porter une imputation exclue du filtre.
-        this.isOpenMail = false;
+        if (this.isOpenMail) this.fermerLecture();
     }
 
     /** Couleurs d'avatar du correspondant de la ligne. */
@@ -657,6 +798,14 @@ export class MailBoxComponent implements OnInit, OnDestroy {
     // ── Transfert et traitement ──────────────────────────────────────
     transfertOuvert = false;
     imputationATransferer: Imputation | null = null;
+
+    /** Assistant de clôture avec mise à la signature. */
+    clotureOuverte = false;
+    imputationACloturer: Imputation | null = null;
+
+    /** Écran du signataire, ouvert sur une pièce du fil. */
+    signatureOuverte = false;
+    pieceASigner: ImputationFichier | null = null;
 
     /**
      * Ces actions n'ont de sens que sur une imputation qu'on a reçue : on ne
@@ -794,19 +943,34 @@ export class MailBoxComponent implements OnInit, OnDestroy {
         });
     }
 
-    /** POST api/:imputations/cloture — fin du dossier. */
+    /**
+     * Clôture du dossier.
+     *
+     * Ce n'est plus une simple confirmation : la clôture est le moment où la
+     * version finale du fil est figée en PDF et mise à la signature. La
+     * fenêtre ouverte ici mène les quatre étapes, et appelle elle-même
+     * `api/:imputations/cloture` à la fin — ou tout de suite, par sa sortie
+     * « clôturer sans mise à la signature ».
+     */
     cloturer(email: ImputationVue): void {
-        this.actionDeSuivi(email, {
-            url: IMPUTATION_CLOTURE_URL,
-            titre: "Clôturer l'imputation",
-            icone: 'fa-solid fa-flag-checkered',
-            classeIcone: 'imp-swal-ico-alerte',
-            bouton: 'Clôturer',
-            invite: 'Conclusion du dossier…',
-            succes: 'Imputation clôturée.',
-            avertissement: 'La clôture met fin au dossier. Prévenez le destinataire'
-                + " s'il lui reste quelque chose à verser au fil.",
-        });
+        this.imputationACloturer = email.imputation;
+        this.clotureOuverte = true;
+    }
+
+    /** Une pièce du fil est présentée à la signature. */
+    ouvrirSignature(piece: ImputationFichier): void {
+        if (!this.currentMailDetails) return;
+        this.pieceASigner = piece;
+        this.signatureOuverte = true;
+    }
+
+    /**
+     * Un geste de signature a été publié : seule la conversation ouverte
+     * change, inutile de recharger les trois dossiers.
+     */
+    apresSignature(): void {
+        const uid = this.currentMailDetails?.imputation?.uid;
+        if (uid) this.rafraichirImputation(uid);
     }
 
     /** Validation et clôture reviennent à l'ÉMETTEUR (voir le récapitulatif). */
@@ -872,7 +1036,7 @@ export class MailBoxComponent implements OnInit, OnDestroy {
             .then((res: any) => {
                 if (res?.body?.status || res?.body?.success) {
                     this.toast.success(res?.body?.message || 'Imputation supprimée.', 'Succès');
-                    this.isOpenMail = false;
+                    this.fermerLecture();
                     this.charger();
                 } else {
                     this.toast.error(res?.body?.message || 'Suppression impossible.', 'Erreur');
@@ -1018,6 +1182,8 @@ export class MailBoxComponent implements OnInit, OnDestroy {
         // Le parseur n'enverra les messages du fil qu'aux personnes qui le
         // regardent réellement.
         this.tempsReel.ouvrirConversation(email.imputation.uid);
+        // L'adresse de la page devient celle de la conversation.
+        this.synchroniserUrl(email.imputation.uid);
 
         if (this.estNonLue(email)) {
             this.marquerCommeLue(email);
@@ -1051,10 +1217,11 @@ export class MailBoxComponent implements OnInit, OnDestroy {
     }
 
     handleMailDetails(value: boolean) {
-        this.isOpenMail = value;
-        if (!value && this.currentMailDetails) {
-            this.tempsReel.fermerConversation(this.currentMailDetails.imputation.uid);
+        if (value) {
+            this.isOpenMail = true;
+            return;
         }
+        this.fermerLecture();
     }
 
 }

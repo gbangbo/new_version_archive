@@ -1,0 +1,118 @@
+@use '../../modal-base';
+
+.sp-panel {
+  width: 560px;
+}
+
+.sp-onglets {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.sp-onglet {
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+
+  i { margin-right: 6px; }
+
+  &:hover { color: #1e293b; }
+
+  &.actif {
+    color: rgba(0, 54, 110, 1);
+    border-bottom-color: rgba(0, 54, 110, 1);
+  }
+}
+
+/* La zone de tracé : une surface claire, un filet de guidage, et surtout une
+   hauteur fixe — une toile redimensionnée pendant le tracé perdrait son
+   contenu, puisque changer `width`/`height` d'un canvas l'efface. */
+.sp-zone {
+  position: relative;
+  height: 190px;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #fbfdff;
+  overflow: hidden;
+}
+
+.sp-toile {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sp-ligne-guide {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 34%;
+  height: 1px;
+  background: #dbe3ec;
+  pointer-events: none;
+}
+
+.sp-zone-apercu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+
+.sp-depot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  cursor: pointer;
+  text-align: center;
+
+  i { font-size: 26px; color: #94a3b8; }
+  span { font-size: 13px; font-weight: 600; color: #475569; }
+  small { font-size: 11.5px; color: #94a3b8; }
+}
+
+.sp-barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.sp-aide {
+  margin: 0;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.sp-lien {
+  border: none;
+  background: transparent;
+  color: rgba(0, 54, 110, 1);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+
+  i { margin-right: 5px; }
+
+  &:hover { text-decoration: underline; }
+}

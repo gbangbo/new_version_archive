@@ -350,6 +350,17 @@
           }
         }
 
+        <!-- Mise à la signature : proposée sur la seule pièce qui porte les
+             places à remplir, le dernier PDF d'un dossier clôturé. -->
+        @if(estASigner(piece)) {
+          <button type="button" class="imput-piece-editer imput-piece-signer"
+                  title="Ouvrir le document et apposer signature ou paraphe"
+                  (click)="ouvrirSignature(piece, $event)">
+            <app-feather-icon [icon]="'edit-2'"></app-feather-icon>
+            Signer
+          </button>
+        }
+
         @if(piece.url) {
           <span class="imput-piece-ouvrir" aria-hidden="true">
             <app-feather-icon [icon]="'eye'"></app-feather-icon>

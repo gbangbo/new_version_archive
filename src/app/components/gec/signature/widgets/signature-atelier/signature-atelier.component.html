@@ -1,0 +1,86 @@
+<div class="at-cadre">
+
+    <div class="at-barre">
+        <div class="at-pages">
+            <button type="button" class="at-ico" [disabled]="page <= 1" (click)="allerA(page - 1)"
+                    title="Page précédente">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <span class="at-compteur">Page {{ page }} / {{ totalPages || '—' }}</span>
+            <button type="button" class="at-ico" [disabled]="page >= totalPages" (click)="allerA(page + 1)"
+                    title="Page suivante">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+            @if (pageParaphee) {
+                <span class="at-marque"><i class="fa-solid fa-pen-fancy"></i> page à parapher</span>
+            }
+        </div>
+
+        <div class="at-zooms">
+            <button type="button" class="at-ico" (click)="changerZoom(-0.2)" title="Réduire">
+                <i class="fa-solid fa-magnifying-glass-minus"></i>
+            </button>
+            <span class="at-compteur">{{ (zoom * 100) | number:'1.0-0' }} %</span>
+            <button type="button" class="at-ico" (click)="changerZoom(0.2)" title="Agrandir">
+                <i class="fa-solid fa-magnifying-glass-plus"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="at-scene" #scene>
+        @if (erreur) {
+            <p class="at-erreur">{{ erreur }}</p>
+        }
+
+        <!-- Le conteneur épouse exactement la toile : les cadres sont
+             positionnés en pourcentage de cette surface, donc ils suivent
+             le zoom et le changement de page sans recalcul. -->
+        <div class="at-feuille"
+             [style.width.px]="largeurRendue"
+             [style.height.px]="hauteurRendue"
+             (pointermove)="poursuivreGeste($event)"
+             (pointerup)="terminerGeste()"
+             (pointerleave)="terminerGeste()">
+
+            <canvas #toile class="at-toile"></canvas>
+
+            @for (place of placesVisibles; track place.id) {
+                <div class="at-place"
+                     [class.at-place-paraphe]="place.type === 'PARAPHE'"
+                     [class.at-place-remplie]="remplie(place)"
+                     [class.at-place-mienne]="aMoi(place)"
+                     [class.at-place-signable]="mode === 'signature' && !remplie(place)"
+                     [ngStyle]="styleDe(place)"
+                     [title]="libelleDe(place)"
+                     (click)="surClic(place)"
+                     (pointerdown)="commencerGeste($event, place, 'deplacer')">
+
+                    @if (traceDe(place)) {
+                        <img class="at-trace" [src]="traceDe(place)" [alt]="libelleDe(place)"/>
+                    } @else {
+                        <span class="at-etiquette">
+                            @if (place.type === 'PARAPHE') {
+                                <i class="fa-solid fa-pen-fancy"></i>
+                            } @else {
+                                <i class="fa-solid fa-pen-nib"></i>
+                            }
+                            {{ libelleDe(place) }}
+                        </span>
+                    }
+
+                    @if (mode === 'placement' && !remplie(place)) {
+                        <span class="at-poignee"
+                              (pointerdown)="commencerGeste($event, place, 'redimensionner')"></span>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (chargement) {
+            <div class="at-attente">
+                <i class="fas fa-spin fa-circle-notch"></i>
+            </div>
+        }
+    </div>
+
+</div>

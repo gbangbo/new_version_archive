@@ -2,7 +2,7 @@
   <div class="email-wrap email-main-wrapper tabs">
     <div class="grid grid-cols-12 card-gap">
       <div class="col-span-3 xxl:col-span-4 xl:col-span-12 box-col-12">
-        <app-sidebar [chargement]="isLoading"
+        <app-sidebar [chargement]="isLoading" [onglet]="currentTab"
                      (currentTab)="handleCurrentTab($event)"
                      (imputationCreated)="charger()"></app-sidebar>
       </div>
@@ -246,6 +246,7 @@
                                 (traiterDemande)="marquerTraitee(currentMailDetails)"
                                 (validerDemande)="valider(currentMailDetails)"
                                 (cloturerDemande)="cloturer(currentMailDetails)"
+                                (signerDemande)="ouvrirSignature($event)"
                                 (isMailOpen)="handleMailDetails($event)"></app-mail-details>
             </div>
           }
@@ -259,4 +260,19 @@
   <app-transfert-modal [imputation]="imputationATransferer"
                        (modalOpen)="transfertOuvert = $event"
                        (transfere)="charger()"></app-transfert-modal>
+}
+
+<!-- Clôture : versions du fil, signataires, paraphe, emplacements. -->
+@if(clotureOuverte && imputationACloturer) {
+  <app-cloture-signature-modal [imputation]="imputationACloturer"
+                               (modalOpen)="clotureOuverte = $event"
+                               (cloture)="charger()"></app-cloture-signature-modal>
+}
+
+<!-- Écran du signataire, ouvert sur la pièce qui porte les places. -->
+@if(signatureOuverte && pieceASigner && currentMailDetails) {
+  <app-signer-document-modal [imputation]="currentMailDetails.imputation"
+                             [fichier]="pieceASigner"
+                             (modalOpen)="signatureOuverte = $event"
+                             (signe)="apresSignature()"></app-signer-document-modal>
 }

@@ -21,6 +21,15 @@ export class SidebarComponent {
   /** Chargement en cours : les compteurs cèdent la place à un indicateur. */
   @Input() chargement: boolean = false;
 
+  /**
+   * Onglet imposé de l'extérieur, quand un lien profond ouvre une imputation
+   * qui n'est pas dans « Reçues ». Le réglage ne réémet rien : c'est le parent
+   * qui sait déjà où il va, le prévenir ferait une boucle.
+   */
+  @Input() set onglet(valeur: string) {
+    if (valeur && valeur !== this.activeTab) this.activeTab = valeur;
+  }
+
   public emailSidebar = emailSidebar;
   public emailTags = emailTags;
   public activeTab = 'inbox';

@@ -1,0 +1,622 @@
+import {CommonModule} from '@angular/common';
+import {Component, EventEmitter, HostListener, Input, OnInit, Output} from '@angular/core';
+import {FormsModule} from '@angular/forms';
+import {NzSelectModule} from 'ng-zorro-antd/select';
+import {ToastrService} from 'ngx-toastr';
+
+import {environment} from '../../../../../../environments/environment';
+import {Authorization} from '../../../../../protect/authorization.service';
+import {HttpService} from '../../../../../core/http.service';
+import {FeatherIconComponent} from '../../../../../shared/components/ui/feather-icon/feather-icon.component';
+import {Imputation, IMPUTATION_CLOTURE_URL, IMPUTATION_MESSAGE_URL} from '../../../imputation/imputation-api';
+import {SignatureAtelierComponent} from '../signature-atelier/signature-atelier.component';
+import {
+    DocumentDeTravail, documentsDeTravail, VersionPiece, versionParDefaut,
+} from '../../versions-document';
+import {
+    couleurSignataire, DossierSignature, dossierVide, emplacementParapheParDefaut,
+    emplacementsParDefaut, initialesDe, LigneSignataire, nouvelId, OrdreCircuit,
+    pagesAParapher, parapheurs, ROLE_LIBELLES, RoleSignataire, VERSION_FINALE_PDF_URL,
+} from '../../signature-api';
+import {produirePdfSigne} from '../../signature-pdf';
+
+/**
+ * Assistant de clôture d'une imputation avec mise en signature.
+ *
+ * Quatre étapes, dans l'ordre du raisonnement de l'émetteur :
+ *   1. quelle version du fil est la version finale ;
+ *   2. qui signe, dans quel ordre ;
+ *   3. le document passe-t-il au paraphe page par page ;
+ *   4. où les signatures se posent sur les pages.
+ *
+ * ── CE QUE FAIT LA VALIDATION ─────────────────────────────────────────────
+ * Le PDF est produit avec ses **places réservées** visibles, publié dans le
+ * fil comme pièce d'un message, puis l'imputation est clôturée par l'endpoint
+ * habituel. Le circuit lui-même n'est pas encore persisté côté serveur : le
+ * dossier voyage dans les métadonnées du PDF (voir `signature-pdf.ts`) et
+ * **tout le monde peut signer**, sans contrôle de tour. C'est la règle posée
+ * pour cette étape du projet ; docs/BACKEND-SIGNATURE.md décrit ce qu'il faut
+ * construire pour la lever.
+ */
+@Component({
+    selector: 'app-cloture-signature-modal',
+    imports: [CommonModule, FormsModule, NzSelectModule, FeatherIconComponent, SignatureAtelierComponent],
+    templateUrl: './cloture-signature-modal.component.html',
+    styleUrl: './cloture-signature-modal.component.scss',
+})
+export class ClotureSignatureModalComponent implements OnInit {
+
+    @Input() imputation: Imputation | null = null;
+
+    @Output() modalOpen = new EventEmitter<boolean>();
+    /** La clôture a été enregistrée : la liste doit se rafraîchir. */
+    @Output() cloture = new EventEmitter<void>();
+
+    private users: any = null;
+
+    etape = 1;
+    erreur = '';
+    enCours = false;
+    /** Libellé de l'opération en cours, affiché pendant les attentes longues. */
+    travail = '';
+
+    // ── Étape 1 ───────────────────────────────────────────────────────────
+    documents: DocumentDeTravail[] = [];
+    documentChoisi: DocumentDeTravail | null = null;
+    versionChoisie: VersionPiece | null = null;
+    /** Clés des documents dont l'historique des versions est déplié. */
+    deplies = new Set<string>();
+
+    /** Octets du PDF de référence, une fois obtenu. */
+    pdfSource: Uint8Array | null = null;
+
+    // ── Étape 2 ───────────────────────────────────────────────────────────
+    comptes: { label: string; value: string; fonction: string; email: string }[] = [];
+    chargementComptes = false;
+    compteAAjouter = '';
+
+    /** Mot de clôture, pour une clôture sans mise à la signature. */
+    commentaireCloture = '';
+
+    // ── Étape 3 ───────────────────────────────────────────────────────────
+    /** « toutes », « sauf-derniere » ou « choix ». */
+    porteeParaphe: 'toutes' | 'sauf-derniere' | 'choix' = 'toutes';
+    pagesSaisies = '';
+
+    // ── Le dossier en construction ────────────────────────────────────────
+    dossier: DossierSignature = dossierVide('', '');
+
+    constructor(
+        private autor: Authorization,
+        private httService: HttpService,
+        private toast: ToastrService,
+    ) {
+    }
+
+    ngOnInit(): void {
+        this.users = this.autor.getInfosUsers();
+        this.dossier = dossierVide(this.imputation?.uid || '', this.users?.uid || '');
+
+        this.documents = documentsDeTravail(this.imputation);
+        const defaut = versionParDefaut(this.documents);
+        if (defaut) {
+            this.documentChoisi = defaut.document;
+            this.versionChoisie = defaut.version;
+        }
+
+        this.chargerComptes();
+    }
+
+    @HostListener('document:keydown.escape')
+    surEchap(): void {
+        this.fermer();
+    }
+
+    fermer(): void {
+        if (this.enCours) return;
+        this.modalOpen.emit(false);
+    }
+
+    // ══ Étape 1 — la version finale ═══════════════════════════════════════
+
+    /** Un seul document : il n'y a rien à choisir, on le dit au lieu de l'exiger. */
+    get choixEvident(): boolean {
+        return this.documents.length === 1;
+    }
+
+    deplie(cle: string): boolean {
+        return this.deplies.has(cle);
+    }
+
+    basculerVersions(cle: string): void {
+        if (this.deplies.has(cle)) {
+            this.deplies.delete(cle);
+        } else {
+            this.deplies.add(cle);
+        }
+    }
+
+    choisirDocument(document: DocumentDeTravail): void {
+        this.documentChoisi = document;
+        this.versionChoisie = document.versions[0];
+        this.pdfSource = null;
+    }
+
+    choisirVersion(document: DocumentDeTravail, version: VersionPiece): void {
+        this.documentChoisi = document;
+        this.versionChoisie = version;
+        this.pdfSource = null;
+    }
+
+    estChoisie(version: VersionPiece): boolean {
+        return this.versionChoisie?.fichier?.id === version.fichier.id;
+    }
+
+    /**
+     * Obtient les octets du PDF de référence.
+     *
+     * Une pièce déjà au format PDF est prise telle quelle. Un document
+     * bureautique doit être converti, et **cela ne peut pas se faire dans le
+     * navigateur** : un .docx rendu fidèlement suppose les polices, la mise en
+     * page et les styles de Word. L'endpoint de conversion est donc
+     * indispensable ; tant qu'il n'existe pas, on le dit clairement plutôt que
+     * de produire un PDF approximatif.
+     */
+    private async obtenirPdf(): Promise<boolean> {
+        if (this.pdfSource) return true;
+        const version = this.versionChoisie;
+        if (!version) {
+            this.erreur = 'Choisissez la version à signer.';
+            return false;
+        }
+
+        this.enCours = true;
+        this.erreur = '';
+
+        try {
+            if ((version.fichier.extension || '').toLowerCase() === 'pdf') {
+                this.travail = 'Récupération du document…';
+                const reponse = await fetch(version.fichier.url);
+                if (!reponse.ok) throw new Error('telechargement');
+                this.pdfSource = new Uint8Array(await reponse.arrayBuffer());
+                return true;
+            }
+
+            this.travail = 'Conversion du document en PDF…';
+            const url = VERSION_FINALE_PDF_URL
+                + '?imputation=' + encodeURIComponent(this.imputation?.uid || '')
+                + '&piece=' + encodeURIComponent(version.fichier.id);
+
+            const res: any = await this.httService.postData(url, {
+                imputation: this.imputation?.uid || '',
+                piece: version.fichier.id,
+                url: version.fichier.url,
+            }, this.users?.access_token || '').toPromise();
+
+            const lien = res?.body?.data?.url || res?.body?.data?.fichier || '';
+            if (!(res?.body?.status || res?.body?.success) || !lien) {
+                throw new Error('conversion');
+            }
+            const fichier = await fetch(lien);
+            this.pdfSource = new Uint8Array(await fichier.arrayBuffer());
+            return true;
+
+        } catch {
+            this.erreur = (version.fichier.extension || '').toLowerCase() === 'pdf'
+                ? "Ce document n'a pas pu être récupéré. Vérifiez qu'il est toujours disponible."
+                : "La conversion en PDF n'est pas encore disponible côté serveur. "
+                + 'En attendant, déposez la version finale au format PDF dans le fil, '
+                + 'puis relancez la clôture.';
+            return false;
+        } finally {
+            this.enCours = false;
+            this.travail = '';
+        }
+    }
+
+    // ══ Étape 2 — les signataires ═════════════════════════════════════════
+
+    private chargerComptes(): void {
+        const idsociete = this.users?.datasociete?.uid || '';
+        this.chargementComptes = true;
+
+        this.httService.getData(
+            `${environment.api_url}auth/:liste-des-comptes?idsociete=${idsociete}&idpersonnel=`,
+            false, this.users?.access_token || ''
+        ).toPromise()
+            .then((res: any) => {
+                this.chargementComptes = false;
+                if (!(res?.body?.status || res?.body?.success)) return;
+                this.comptes = (res.body.data || []).map((e: any) => {
+                    const p = e?.datapersonnel || e || {};
+                    const nom = `${p?.nom || ''} ${p?.prenom || ''}`.trim();
+                    const email = p?.emailAgent || p?.email || e?.email || e?.login || '';
+                    const fonction = p?.libelle_fonction || p?.fonction?.libelle_fonction
+                        || p?.fonction || e?.datafonction?.libelle_fonction || '';
+                    return {label: nom || email || '—', value: e?.uid || e?.id, fonction, email};
+                }).filter((c: any) => c.value);
+            })
+            .catch(() => {
+                this.chargementComptes = false;
+            });
+    }
+
+    /** Comptes encore proposables : on n'ajoute pas deux fois la même personne. */
+    get comptesDisponibles(): any[] {
+        const pris = new Set(this.dossier.signataires.map(s => s.compte));
+        return this.comptes.filter(c => !pris.has(c.value));
+    }
+
+    ajouterSignataire(): void {
+        const compte = this.comptes.find(c => c.value === this.compteAAjouter);
+        if (!compte) return;
+
+        this.dossier.signataires.push({
+            id: nouvelId('sig'),
+            compte: compte.value,
+            nom: compte.label,
+            fonction: compte.fonction || '',
+            email: compte.email || '',
+            role: 'SIGNATAIRE',
+            rang: this.dossier.signataires.length + 1,
+            statut: 'EN_ATTENTE',
+            motifRefus: '',
+            dateAction: '',
+            trace: '',
+            traceParaphe: '',
+        });
+
+        this.compteAAjouter = '';
+        this.reindexer();
+    }
+
+    retirerSignataire(ligne: LigneSignataire): void {
+        this.dossier.signataires = this.dossier.signataires.filter(s => s.id !== ligne.id);
+        // Les places de cette personne n'ont plus de titulaire : elles partent
+        // avec elle, sinon le PDF porterait un cadre orphelin.
+        this.dossier.emplacements = this.dossier.emplacements.filter(e => e.signataire !== ligne.id);
+        this.reindexer();
+    }
+
+    monter(ligne: LigneSignataire): void {
+        const i = this.dossier.signataires.indexOf(ligne);
+        if (i <= 0) return;
+        const liste = this.dossier.signataires;
+        [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]];
+        this.reindexer();
+    }
+
+    descendre(ligne: LigneSignataire): void {
+        const i = this.dossier.signataires.indexOf(ligne);
+        if (i < 0 || i >= this.dossier.signataires.length - 1) return;
+        const liste = this.dossier.signataires;
+        [liste[i], liste[i + 1]] = [liste[i + 1], liste[i]];
+        this.reindexer();
+    }
+
+    changerRole(ligne: LigneSignataire, role: RoleSignataire): void {
+        ligne.role = role;
+        // Un parapheur seul n'a pas de bloc de signature : on retire le sien,
+        // et on le rend s'il redevient signataire.
+        if (role === 'PARAPHEUR' || role === 'VISA') {
+            this.dossier.emplacements = this.dossier.emplacements
+                .filter(e => !(e.signataire === ligne.id && e.type === 'SIGNATURE'));
+        }
+    }
+
+    changerOrdre(ordre: OrdreCircuit): void {
+        this.dossier.ordre = ordre;
+    }
+
+    private reindexer(): void {
+        this.dossier.signataires.forEach((s, i) => s.rang = i + 1);
+    }
+
+    couleur(ligne: LigneSignataire): string {
+        return couleurSignataire(ligne.rang);
+    }
+
+    roleLibelle(role: RoleSignataire): string {
+        return ROLE_LIBELLES[role];
+    }
+
+    get roles(): RoleSignataire[] {
+        return ['SIGNATAIRE', 'PARAPHEUR', 'VISA'];
+    }
+
+    get signatairesEffectifs(): number {
+        return this.dossier.signataires.filter(s => s.role === 'SIGNATAIRE').length;
+    }
+
+    // ══ Étape 3 — le paraphe ══════════════════════════════════════════════
+
+    basculerParaphe(): void {
+        this.dossier.avecParaphe = !this.dossier.avecParaphe;
+        this.recalculerPagesParaphe();
+    }
+
+    changerPortee(portee: 'toutes' | 'sauf-derniere' | 'choix'): void {
+        this.porteeParaphe = portee;
+        this.recalculerPagesParaphe();
+    }
+
+    /**
+     * Traduit le choix de portée en liste de pages.
+     *
+     * « Toutes » laisse la liste vide : c'est la convention du modèle, elle
+     * évite de stocker 380 numéros et reste juste si le document change.
+     */
+    recalculerPagesParaphe(): void {
+        const total = this.dossier.nombrePages || 0;
+
+        if (!this.dossier.avecParaphe || this.porteeParaphe === 'toutes') {
+            this.dossier.pagesParaphe = [];
+            return;
+        }
+
+        if (this.porteeParaphe === 'sauf-derniere') {
+            this.dossier.pagesParaphe = Array.from({length: Math.max(0, total - 1)}, (_, i) => i + 1);
+            return;
+        }
+
+        this.dossier.pagesParaphe = this.analyserPages(this.pagesSaisies, total);
+    }
+
+    /** « 1-3, 7, 12-15 » → [1,2,3,7,12,13,14,15], bornes du document comprises. */
+    private analyserPages(saisie: string, total: number): number[] {
+        const pages = new Set<number>();
+        (saisie || '').split(',').forEach(bloc => {
+            const net = bloc.trim();
+            if (!net) return;
+            const tiret = net.indexOf('-');
+            if (tiret > 0) {
+                const debut = parseInt(net.slice(0, tiret), 10);
+                const fin = parseInt(net.slice(tiret + 1), 10);
+                if (!isNaN(debut) && !isNaN(fin)) {
+                    for (let p = Math.min(debut, fin); p <= Math.max(debut, fin); p++) pages.add(p);
+                }
+                return;
+            }
+            const seule = parseInt(net, 10);
+            if (!isNaN(seule)) pages.add(seule);
+        });
+        return Array.from(pages)
+            .filter(p => p >= 1 && (!total || p <= total))
+            .sort((a, b) => a - b);
+    }
+
+    get nombrePagesParaphees(): number {
+        return pagesAParapher(this.dossier).length;
+    }
+
+    get listeParapheurs(): LigneSignataire[] {
+        return parapheurs(this.dossier);
+    }
+
+    initiales(ligne: LigneSignataire): string {
+        return initialesDe(ligne.nom);
+    }
+
+    // ══ Étape 4 — les emplacements ════════════════════════════════════════
+
+    /**
+     * Pose les places manquantes.
+     *
+     * Appelé à chaque entrée sur l'étape : il y a TOUJOURS des places
+     * réservées, même si l'émetteur ne touche à rien — c'est précisément la
+     * demande « prévoir des places pour les signatures directes ».
+     */
+    private preparerEmplacements(): void {
+        const signataires = this.dossier.signataires;
+
+        // Signatures manquantes (nouveau signataire ajouté après coup).
+        const avecPlace = new Set(
+            this.dossier.emplacements.filter(e => e.type === 'SIGNATURE').map(e => e.signataire)
+        );
+        const sansPlace = signataires.filter(s => s.role === 'SIGNATAIRE' && !avecPlace.has(s.id));
+        if (sansPlace.length) {
+            const nouvelles = emplacementsParDefaut(sansPlace, this.dossier.nombrePages);
+            // On décale les nouvelles d'un cran vers le haut pour ne pas les
+            // empiler sur celles déjà posées à la main.
+            const dejaPosees = this.dossier.emplacements.filter(e => e.type === 'SIGNATURE').length;
+            if (dejaPosees) nouvelles.forEach(e => e.y = Math.max(0.02, e.y - 0.12));
+            this.dossier.emplacements.push(...nouvelles);
+        }
+
+        // Paraphes : un gabarit par parapheur, et rien de plus.
+        const attendus = this.listeParapheurs;
+        const gabarits = this.dossier.emplacements.filter(e => e.type === 'PARAPHE');
+        const ayantGabarit = new Set(gabarits.map(e => e.signataire));
+
+        if (!this.dossier.avecParaphe) {
+            this.dossier.emplacements = this.dossier.emplacements.filter(e => e.type !== 'PARAPHE');
+        } else {
+            attendus.forEach((s, i) => {
+                if (ayantGabarit.has(s.id)) return;
+                this.dossier.emplacements.push(emplacementParapheParDefaut(s, gabarits.length + i));
+            });
+            const valides = new Set(attendus.map(s => s.id));
+            this.dossier.emplacements = this.dossier.emplacements
+                .filter(e => e.type !== 'PARAPHE' || valides.has(e.signataire));
+        }
+    }
+
+    /** Ramène toutes les places au placement par défaut. */
+    reinitialiserPlaces(): void {
+        this.dossier.emplacements = [];
+        this.preparerEmplacements();
+    }
+
+    // ══ Navigation ════════════════════════════════════════════════════════
+
+    get titreEtape(): string {
+        switch (this.etape) {
+            case 1: return 'Version finale';
+            case 2: return 'Signataires';
+            case 3: return 'Paraphe';
+            default: return 'Emplacements des signatures';
+        }
+    }
+
+    async suivant(): Promise<void> {
+        this.erreur = '';
+
+        if (this.etape === 1) {
+            if (!(await this.obtenirPdf())) return;
+            this.dossier.documentNom = this.nomPdf();
+            this.dossier.nombrePages = await this.compterPages();
+            this.etape = 2;
+            return;
+        }
+
+        if (this.etape === 2) {
+            if (!this.signatairesEffectifs) {
+                this.erreur = 'Désignez au moins un signataire.';
+                return;
+            }
+            this.etape = 3;
+            return;
+        }
+
+        if (this.etape === 3) {
+            this.recalculerPagesParaphe();
+            if (this.dossier.avecParaphe && !this.nombrePagesParaphees) {
+                this.erreur = 'Aucune page retenue pour le paraphe.';
+                return;
+            }
+            this.preparerEmplacements();
+            this.etape = 4;
+        }
+    }
+
+    precedent(): void {
+        this.erreur = '';
+        if (this.etape > 1) this.etape--;
+    }
+
+    private nomPdf(): string {
+        const brut = this.versionChoisie?.fichier?.nom || 'document';
+        const point = brut.lastIndexOf('.');
+        return (point > 0 ? brut.slice(0, point) : brut) + '.pdf';
+    }
+
+    /** Nombre de pages du PDF, lu une fois pour toutes. */
+    private async compterPages(): Promise<number> {
+        if (!this.pdfSource) return 0;
+        try {
+            const {PDFDocument} = await import('pdf-lib');
+            const pdf = await PDFDocument.load(this.pdfSource.slice(), {ignoreEncryption: true});
+            return pdf.getPageCount();
+        } catch {
+            return 0;
+        }
+    }
+
+    // ══ Validation ════════════════════════════════════════════════════════
+
+    /**
+     * Produit le PDF avec ses places réservées, le publie dans le fil, puis
+     * clôture l'imputation.
+     *
+     * L'ordre compte : si la publication échoue, l'imputation n'est PAS
+     * clôturée — mieux vaut un dossier encore ouvert qu'un dossier clos dont
+     * le document à signer n'est arrivé nulle part.
+     */
+    async valider(): Promise<void> {
+        if (!this.pdfSource || !this.imputation) return;
+        this.erreur = '';
+        this.enCours = true;
+
+        try {
+            this.travail = 'Préparation du document à signer…';
+            const octets = await produirePdfSigne(this.pdfSource.slice(), this.dossier);
+
+            this.travail = 'Publication dans la conversation…';
+            await this.publier(octets);
+
+            this.travail = "Clôture de l'imputation…";
+            await this.cloturer();
+
+            this.toast.success(
+                'Document mis à la signature et imputation clôturée.', 'Succès'
+            );
+            this.cloture.emit();
+            this.modalOpen.emit(false);
+
+        } catch (err: any) {
+            this.erreur = err?.message || "L'opération n'a pas pu être menée à son terme.";
+        } finally {
+            this.enCours = false;
+            this.travail = '';
+        }
+    }
+
+    private async publier(octets: Uint8Array): Promise<void> {
+        const noms = this.dossier.signataires
+            .filter(s => s.role !== 'VISA')
+            .map(s => s.nom)
+            .join(', ');
+
+        const texte = 'Version finale mise à la signature : ' + this.dossier.documentNom + '.'
+            + (noms ? ' Signataires : ' + noms + '.' : '')
+            + (this.dossier.avecParaphe
+                ? ' Paraphe demandé sur ' + this.nombrePagesParaphees + ' page(s).'
+                : '');
+
+        const form = new FormData();
+        form.append('imputation', this.imputation!.uid);
+        form.append('contenu', texte);
+        // Le tampon est copié : `Blob` conserve une vue sur la mémoire, et
+        // `pdf.save()` rend un tableau qui peut être réutilisé ensuite.
+        const copie = new Uint8Array(octets);
+        form.append('fichiers', new Blob([copie], {type: 'application/pdf'}), this.dossier.documentNom);
+
+        const res: any = await this.httService
+            .postDataMultipart(IMPUTATION_MESSAGE_URL, form, this.users?.access_token || '')
+            .toPromise();
+
+        if (!(res?.body?.status || res?.body?.success)) {
+            throw new Error(res?.body?.message || "Le document n'a pas pu être publié dans le fil.");
+        }
+    }
+
+    /**
+     * Clôture sans circuit de signature.
+     *
+     * Toutes les imputations ne débouchent pas sur un document à signer : une
+     * demande d'information se clôt sur une réponse, rien de plus. Sans cette
+     * sortie, l'assistant interdirait de clôturer un dossier dépourvu de
+     * pièce signable.
+     */
+    async cloturerSansSignature(): Promise<void> {
+        if (!this.imputation) return;
+        this.erreur = '';
+        this.enCours = true;
+        this.travail = "Clôture de l'imputation…";
+
+        try {
+            await this.cloturer(this.commentaireCloture.trim());
+            this.toast.success('Imputation clôturée.', 'Succès');
+            this.cloture.emit();
+            this.modalOpen.emit(false);
+        } catch (err: any) {
+            this.erreur = err?.message || "La clôture n'a pas pu être enregistrée.";
+        } finally {
+            this.enCours = false;
+            this.travail = '';
+        }
+    }
+
+    private async cloturer(commentaire?: string): Promise<void> {
+        const res: any = await this.httService.postData(IMPUTATION_CLOTURE_URL, {
+            imputation: this.imputation!.uid,
+            commentaire: commentaire
+                || 'Clôture avec mise à la signature de ' + this.dossier.documentNom + '.',
+        }, this.users?.access_token || '').toPromise();
+
+        if (!(res?.body?.status || res?.body?.success)) {
+            throw new Error(res?.body?.message
+                || "Le document a été publié, mais la clôture a échoué. Reprenez-la depuis la conversation.");
+        }
+    }
+}
