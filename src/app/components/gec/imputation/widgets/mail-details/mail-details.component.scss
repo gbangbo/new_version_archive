@@ -1079,3 +1079,109 @@
     font-weight: 600;
     color: #047857;
 }
+
+/* ══ Post-it déplaçable ═════════════════════════════════════════════════════
+   Le post-it n'est plus peint dans le canvas : il masquait l'en-tête, la
+   référence ou la première ligne du courrier sans qu'on puisse rien y faire.
+   Il est désormais posé en surcouche et se saisit à la souris.
+
+   Le rendu reproduit volontairement celui de `etiquette-courrier.ts`, qui
+   reste employé pour l'impression et pour la copie téléchargée : on doit
+   retrouver le même post-it au même endroit dans les trois sorties. */
+.vis-feuille {
+    position: relative;
+    flex-shrink: 0;
+    max-width: 100%;
+
+    /* Le canvas suit la feuille : si la fenêtre la rétrécit, la page et le
+       post-it se réduisent ensemble et restent en face l'un de l'autre. */
+    .vis-canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+}
+
+.vis-postit {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 7.5% 7.5% 6%;
+    background: #FBEE92;
+    border-bottom: 2px solid #E9D86A;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+    color: #1F2937;
+    font-family: "Segoe UI", Arial, sans-serif;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    /* Au-dessus de la page, sous la barre d'outils de la visionneuse. */
+    z-index: 3;
+
+    &:hover .vis-postit-replacer {
+        opacity: 1;
+    }
+}
+
+/* Pendant le geste : le post-it se décolle un peu, pour qu'on voie qu'on le
+   tient vraiment — sans quoi on doute d'avoir attrapé le bon élément. */
+.vis-postit-saisi {
+    cursor: grabbing;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.5);
+    transform: scale(1.015);
+}
+
+.vis-postit-punaise {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #60A5FA, #2563EB 58%, #1D4ED8);
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.4);
+}
+
+/* Discret tant qu'on ne survole pas : le post-it doit rester un post-it, pas
+   une fenêtre à boutons. */
+.vis-postit-replacer {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 5px;
+    background: rgba(31, 41, 55, 0.08);
+    color: #1F2937;
+    font-size: 9px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s;
+
+    &:hover { background: rgba(31, 41, 55, 0.2); }
+}
+
+.vis-postit-entete {
+    margin: 0 0 6%;
+    font-size: 1.05em;
+    font-weight: 700;
+    color: #00366E;
+    letter-spacing: 0.01em;
+}
+
+.vis-postit-ligne {
+    margin: 0 0 3%;
+    font-size: 0.82em;
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+.vis-postit-pied {
+    margin: 5% 0 0;
+    padding-top: 5%;
+    border-top: 1px solid rgba(31, 41, 55, 0.25);
+    font-size: 0.78em;
+    font-weight: 700;
+    line-height: 1.5;
+}

@@ -110,6 +110,47 @@ const LARGEUR_MIN = 170;         // en points PDF, pour rester lisible
 const LARGEUR_MAX = 290;
 const MARGE_RELATIVE = 0.045;
 
+/**
+ * Où le post-it est posé, en **ratios de la page** (0 à 1), coin supérieur
+ * gauche — comme un vrai post-it qu'on décolle et qu'on repose ailleurs.
+ *
+ * Des ratios, et non des pixels : la position choisie à 150 % de zoom doit
+ * tenir à 50 %, à l'impression et dans le PDF téléchargé, où l'unité n'est
+ * même plus la même.
+ */
+export interface PositionEtiquette {
+    x: number;
+    y: number;
+}
+
+/** Position d'origine : en haut à gauche, comme sur le papier. */
+export const POSITION_PAR_DEFAUT: PositionEtiquette = {
+    x: MARGE_RELATIVE,
+    y: MARGE_RELATIVE,
+};
+
+/**
+ * Largeur du post-it pour une page donnée, en pixels de rendu.
+ *
+ * Exportée parce que l'affichage à l'écran n'est plus peint dans le canvas :
+ * la surcouche HTML doit pouvoir se dimensionner exactement comme la version
+ * dessinée, sinon le post-it changerait de taille entre l'écran et le PDF.
+ */
+export function largeurEtiquette(largeurPage: number): number {
+    return Math.max(LARGEUR_MIN, Math.min(LARGEUR_MAX, largeurPage * LARGEUR_RELATIVE));
+}
+
+/** Ramène une position dans la page, post-it entièrement visible. */
+export function bornerPosition(
+    position: PositionEtiquette, largeurRelativeEtiquette: number,
+    hauteurRelativeEtiquette: number
+): PositionEtiquette {
+    return {
+        x: Math.min(Math.max(0, position.x), Math.max(0, 1 - largeurRelativeEtiquette)),
+        y: Math.min(Math.max(0, position.y), Math.max(0, 1 - hauteurRelativeEtiquette)),
+    };
+}
+
 interface Plan {
     largeur: number;
     hauteur: number;
@@ -151,9 +192,10 @@ function replier(texte: string, largeurUtile: number, mesurer: (t: string) => nu
  */
 function planifier(
     etiquette: EtiquetteCourrier, largeurPage: number, hauteurPage: number,
-    mesurer: (texte: string, taille: number) => number
+    mesurer: (texte: string, taille: number) => number,
+    position: PositionEtiquette = POSITION_PAR_DEFAUT
 ): Plan {
-    const largeur = Math.max(LARGEUR_MIN, Math.min(LARGEUR_MAX, largeurPage * LARGEUR_RELATIVE));
+    const largeur = largeurEtiquette(largeurPage);
     const pad = largeur * 0.075;
     const utile = largeur - pad * 2;
 
@@ -189,8 +231,8 @@ function planifier(
 
     return {
         largeur, hauteur,
-        x: largeurPage * MARGE_RELATIVE,
-        y: hauteurPage * MARGE_RELATIVE,
+        x: largeurPage * position.x,
+        y: hauteurPage * position.y,
         pad, tailleEntete, tailleTexte, taillePied,
         lignes, pied,
     };
@@ -213,7 +255,8 @@ const PUNAISE_OMBRE = '#1D4ED8';
  */
 export function dessinerEtiquetteCanvas(
     ctx: CanvasRenderingContext2D, etiquette: EtiquetteCourrier,
-    largeurPage: number, hauteurPage: number
+    largeurPage: number, hauteurPage: number,
+    position: PositionEtiquette = POSITION_PAR_DEFAUT
 ): void {
     const police = (taille: number, gras = false) =>
         `${gras ? '700 ' : ''}${taille}px "Segoe UI", Arial, sans-serif`;
@@ -223,7 +266,7 @@ export function dessinerEtiquetteCanvas(
         return ctx.measureText(texte).width;
     };
 
-    const p = planifier(etiquette, largeurPage, hauteurPage, mesurer);
+    const p = planifier(etiquette, largeurPage, hauteurPage, mesurer, position);
 
     ctx.save();
 
@@ -310,7 +353,8 @@ function dessinerPunaiseCanvas(
  * par pdf-lib : l'appelant retombe alors sur le fichier d'origine.
  */
 export async function incrusterEtiquettePdf(
-    source: ArrayBuffer, etiquette: EtiquetteCourrier
+    source: ArrayBuffer, etiquette: EtiquetteCourrier,
+    position: PositionEtiquette = POSITION_PAR_DEFAUT
 ): Promise<Uint8Array> {
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
 
@@ -324,7 +368,8 @@ export async function incrusterEtiquettePdf(
     const { width: largeurPage, height: hauteurPage } = page.getSize();
     const p = planifier(
         etiquette, largeurPage, hauteurPage,
-        (texte, taille) => normale.widthOfTextAtSize(texte, taille)
+        (texte, taille) => normale.widthOfTextAtSize(texte, taille),
+        position
     );
 
     // pdf-lib compte les ordonnées depuis le BAS de la page : on convertit le

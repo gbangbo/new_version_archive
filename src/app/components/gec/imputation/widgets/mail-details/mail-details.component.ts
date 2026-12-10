@@ -20,8 +20,8 @@ import {
   niveauPriorite,
 } from '../../imputation-api';
 import {
-  construireEtiquettes, dessinerEtiquetteCanvas, EtiquetteCourrier,
-  incrusterEtiquettePdf,
+  bornerPosition, construireEtiquettes, dessinerEtiquetteCanvas, EtiquetteCourrier,
+  incrusterEtiquettePdf, largeurEtiquette, POSITION_PAR_DEFAUT, PositionEtiquette,
 } from '../../etiquette-courrier';
 import { EditionLocaleService, EtatEdition } from '../../../../../core/edition-locale.service';
 import { Authorization } from '../../../../../protect/authorization.service';
@@ -97,8 +97,12 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
   etatsEdition = new Map<string, EtatEdition>();
   private abosEdition = new Subscription();
 
-  /** Étiquette de la pièce actuellement ouverte, null si elle n'en porte pas. */
-  private get etiquetteCourante(): EtiquetteCourrier | null {
+  /**
+   * Étiquette de la pièce actuellement ouverte, null si elle n'en porte pas.
+   * Publique depuis que le post-it est rendu par le gabarit et non plus peint
+   * dans le canvas.
+   */
+  get etiquetteCourante(): EtiquetteCourrier | null {
     const id = this.visionneuse?.id;
     return (id && this.etiquettes.get(id)) || null;
   }
@@ -612,6 +616,138 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
   visPage = 1;
   visTotalPages = 1;
   visZoomNiveau = 1;
+  /** Taille du rendu courant : base du positionnement du post-it. */
+  visLargeurRendue = 0;
+  visHauteurRendue = 0;
+
+  // -- Post-it déplaçable ---------------------------------------------------
+  /**
+   * Où l'étiquette est posée, en ratios de la page.
+   *
+   * Le post-it recouvre une partie du document, et ce qu'il cache n'est pas
+   * toujours sans importance : en-tête, référence, premiere ligne du corps.
+   * On le décolle donc et on le repose ailleurs, exactement comme sur le
+   * papier.
+   *
+   * La position est retenue d'une pièce à l'autre et d'une session à l'autre :
+   * quelqu'un qui a trouvé son coin ne veut pas le retrouver à chaque
+   * ouverture.
+   */
+  etiquettePosition: PositionEtiquette = {...POSITION_PAR_DEFAUT};
+
+  /** Geste en cours : rien d'autre ne doit interpréter le déplacement. */
+  private glissement: {
+    departX: number;
+    departY: number;
+    origine: PositionEtiquette;
+  } | null = null;
+
+  /** Vrai pendant le geste : sert à figer le curseur et l'ombre. */
+  etiquetteDeplacee = false;
+
+  private static readonly CLE_POSITION = 'awp_position_etiquette';
+
+  private lirePositionRetenue(): PositionEtiquette {
+    try {
+      const brut = localStorage.getItem(MailDetailsComponent.CLE_POSITION);
+      if (!brut) return {...POSITION_PAR_DEFAUT};
+      const lu = JSON.parse(brut);
+      if (typeof lu?.x === 'number' && typeof lu?.y === 'number') {
+        return {x: lu.x, y: lu.y};
+      }
+    } catch {
+      // Stockage indisponible ou contenu abîmé : on repart du coin d'origine.
+    }
+    return {...POSITION_PAR_DEFAUT};
+  }
+
+  private retenirPosition(): void {
+    try {
+      localStorage.setItem(
+        MailDetailsComponent.CLE_POSITION, JSON.stringify(this.etiquettePosition));
+    } catch {
+      // Sans stockage, la position vaut pour la session : acceptable.
+    }
+  }
+
+  /** Largeur du post-it à l'écran, identique à celle du PDF produit. */
+  get etiquetteLargeurPx(): number {
+    return this.visLargeurRendue ? largeurEtiquette(this.visLargeurRendue) : 0;
+  }
+
+  /**
+   * Position et taille du post-it à l'écran.
+   *
+   * Tout est exprimé en POURCENTAGES de la feuille, pas en pixels : sur une
+   * fenêtre étroite le canvas est ramené à la largeur disponible, et une
+   * position en pixels laisserait alors le post-it à côté de la page.
+   *
+   * Seule la taille du texte reste en pixels, calculée sur la largeur du
+   * rendu, avec les mêmes proportions que le dessin canvas de
+   * `etiquette-courrier.ts` : le post-it doit être le même à l'écran, à
+   * l'impression et dans le PDF téléchargé.
+   */
+  get etiquetteStyle(): Record<string, string> {
+    const largeurRelative = this.visLargeurRendue
+      ? this.etiquetteLargeurPx / this.visLargeurRendue : 0.3;
+
+    return {
+      left: (this.etiquettePosition.x * 100) + '%',
+      top: (this.etiquettePosition.y * 100) + '%',
+      width: (largeurRelative * 100) + '%',
+      'font-size': (this.etiquetteLargeurPx * 0.059) + 'px',
+    };
+  }
+
+  commencerDeplacementEtiquette(evenement: PointerEvent): void {
+    if (!this.visLargeurRendue || !this.visHauteurRendue) return;
+    evenement.preventDefault();
+    evenement.stopPropagation();
+
+    (evenement.target as HTMLElement).setPointerCapture?.(evenement.pointerId);
+    this.glissement = {
+      departX: evenement.clientX,
+      departY: evenement.clientY,
+      origine: {...this.etiquettePosition},
+    };
+    this.etiquetteDeplacee = true;
+  }
+
+  deplacerEtiquette(evenement: PointerEvent): void {
+    if (!this.glissement) return;
+    evenement.preventDefault();
+
+    const dx = (evenement.clientX - this.glissement.departX) / this.visLargeurRendue;
+    const dy = (evenement.clientY - this.glissement.departY) / this.visHauteurRendue;
+
+    // La hauteur réelle du post-it n'est connue qu'après rendu : on la mesure
+    // sur l'element, faute de quoi le bornage le laisserait sortir par le bas
+    // sur un intitulé long.
+    const hote = evenement.currentTarget as HTMLElement;
+    const hauteurRelative = hote?.offsetHeight
+      ? hote.offsetHeight / this.visHauteurRendue : 0.2;
+    const largeurRelative = this.etiquetteLargeurPx / this.visLargeurRendue;
+
+    this.etiquettePosition = bornerPosition({
+      x: this.glissement.origine.x + dx,
+      y: this.glissement.origine.y + dy,
+    }, largeurRelative, hauteurRelative);
+  }
+
+  terminerDeplacementEtiquette(): void {
+    if (!this.glissement) return;
+    this.glissement = null;
+    this.etiquetteDeplacee = false;
+    this.retenirPosition();
+  }
+
+  /** Remet le post-it dans son coin d'origine. */
+  replacerEtiquette(evenement: Event): void {
+    evenement.stopPropagation();
+    this.etiquettePosition = {...POSITION_PAR_DEFAUT};
+    this.retenirPosition();
+  }
+
   /** Adresse de la visionneuse Office, quand le fichier en relève. */
   visUrlOffice: SafeResourceUrl | null = null;
   private visDocument: any = null;
@@ -671,6 +807,11 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
 
   ouvrirVisionneuse(fichier: ImputationFichier): void {
     if (!fichier.url) return;
+    // Le coin choisi la dernière fois est repris : on ne redéplace pas le
+    // post-it à chaque document.
+    this.etiquettePosition = this.lirePositionRetenue();
+    this.visLargeurRendue = 0;
+    this.visHauteurRendue = 0;
     this.visionneuse = fichier;
     this.visErreur = '';
     this.visPage = 1;
@@ -812,11 +953,13 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
       canvas.width = viewport.width;
       const ctx = canvas.getContext('2d')!;
       page.render({canvasContext: ctx, viewport}).promise.then(() => {
-        // L'étiquette ne vaut que pour la première page, comme un post-it
-        // collé sur la couverture du courrier.
-        if (numero === 1 && this.etiquetteCourante) {
-          dessinerEtiquetteCanvas(ctx, this.etiquetteCourante, canvas.width, canvas.height);
-        }
+        // L'étiquette n'est PLUS peinte ici : elle est posée en surcouche
+        // HTML au-dessus du canvas, pour pouvoir être déplacée à la souris.
+        // La peindre dans le canvas obligerait à refaire tout le rendu pdfjs
+        // à chaque pixel parcouru. Le dessin canvas reste employé pour
+        // l'impression, et pdf-lib pour le téléchargement.
+        this.visLargeurRendue = canvas.width;
+        this.visHauteurRendue = canvas.height;
         this.visChargement = false;
         this.cdr.detectChanges();
       });
@@ -901,7 +1044,8 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
       const ctx = canvas.getContext('2d')!;
       return page.render({canvasContext: ctx, viewport}).promise.then(() => {
         if (numero === 1 && this.etiquetteCourante) {
-          dessinerEtiquetteCanvas(ctx, this.etiquetteCourante, canvas.width, canvas.height);
+          dessinerEtiquetteCanvas(ctx, this.etiquetteCourante,
+            canvas.width, canvas.height, this.etiquettePosition);
         }
         return canvas.toDataURL('image/png');
       });
@@ -967,7 +1111,8 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
       const etiquette = this.etiquetteCourante;
       if (etiquette && this.visEstPdf) {
         try {
-          const octets = await incrusterEtiquettePdf(await blob.arrayBuffer(), etiquette);
+          const octets = await incrusterEtiquettePdf(
+            await blob.arrayBuffer(), etiquette, this.etiquettePosition);
           blob = new Blob([octets as any], {type: 'application/pdf'});
         } catch (e) {
           console.warn('[Étiquette courrier] incrustation impossible, original livré', e);

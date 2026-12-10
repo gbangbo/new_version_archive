@@ -518,7 +518,45 @@
         <div class="vis-etat">{{ visErreur }}</div>
       }
       @if(visEstPdf) {
-        <canvas id="vis-canvas" class="vis-canvas" [class.vis-cache]="visChargement || visErreur"></canvas>
+        <!-- Le canvas et le post-it vivent dans une feuille commune : c'est
+             elle qui donne au post-it son repère, en pixels du rendu. -->
+        <div class="vis-feuille" [class.vis-cache]="visChargement || visErreur"
+             [style.width.px]="visLargeurRendue || null">
+          <canvas id="vis-canvas" class="vis-canvas"></canvas>
+
+          <!-- Post-it déplaçable. Il n'est plus peint dans le canvas : il
+               cachait des informations du document sans qu'on puisse rien y
+               faire. Il se saisit à la souris, au doigt ou au stylet, et le
+               coin choisi est retenu d'une ouverture à l'autre. -->
+          @if(visPage === 1 && etiquetteCourante && visLargeurRendue) {
+            <div class="vis-postit" [class.vis-postit-saisi]="etiquetteDeplacee"
+                 [ngStyle]="etiquetteStyle"
+                 title="Faites glisser pour déplacer le post-it"
+                 (pointerdown)="commencerDeplacementEtiquette($event)"
+                 (pointermove)="deplacerEtiquette($event)"
+                 (pointerup)="terminerDeplacementEtiquette()"
+                 (pointercancel)="terminerDeplacementEtiquette()">
+
+              <span class="vis-postit-punaise"></span>
+
+              <button type="button" class="vis-postit-replacer"
+                      title="Remettre le post-it dans son coin"
+                      (pointerdown)="$event.stopPropagation()"
+                      (click)="replacerEtiquette($event)">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+
+              <p class="vis-postit-entete">{{ etiquetteCourante.entete }}</p>
+              <p class="vis-postit-ligne">- Titre : {{ etiquetteCourante.titre }}</p>
+              <p class="vis-postit-ligne">- Ref : {{ etiquetteCourante.reference }}</p>
+              <p class="vis-postit-ligne">- Consigne : {{ etiquetteCourante.consigne }}</p>
+              <p class="vis-postit-ligne">- Priorité : {{ etiquetteCourante.priorite }}</p>
+              <p class="vis-postit-pied">
+                {{ etiquetteCourante.auteur }}<br>{{ etiquetteCourante.date }}
+              </p>
+            </div>
+          }
+        </div>
       } @else if(visEstImage) {
         <img class="vis-image" [src]="visionneuse.url" [alt]="visionneuse.nom" (load)="visChargement = false">
       } @else if(visUrlOffice) {
