@@ -35,7 +35,7 @@ import {produirePdfSigne} from '../../signature-pdf';
  * habituel. Le circuit lui-même n'est pas encore persisté côté serveur : le
  * dossier voyage dans les métadonnées du PDF (voir `signature-pdf.ts`) et
  * **tout le monde peut signer**, sans contrôle de tour. C'est la règle posée
- * pour cette étape du projet ; docs/BACKEND-SIGNATURE.md décrit ce qu'il faut
+ * pour cette étape du projet ; signature-backend.txt décrit ce qu'il faut
  * construire pour la lever.
  */
 @Component({

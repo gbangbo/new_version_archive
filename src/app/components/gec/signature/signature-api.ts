@@ -7,7 +7,7 @@
  *
  * ── ÉTAT ACTUEL ────────────────────────────────────────────────────────────
  * Le circuit n'est PAS encore persisté côté serveur : les endpoints listés
- * plus bas restent à construire (voir docs/BACKEND-SIGNATURE.md). En
+ * plus bas restent à construire (voir signature-backend.txt). En
  * attendant, le dossier de signature voyage DANS le PDF lui-même (voir
  * `DossierSignature` et `signature-pdf.ts`) et chaque geste republie le
  * document dans le fil par l'endpoint de message, déjà en service.

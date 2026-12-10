@@ -11,7 +11,7 @@
  *     C'est une mesure transitoire : tant que le serveur ne stocke pas le
  *     circuit, le document se suffit à lui-même et voyage par le fil de la
  *     conversation. Dès que les endpoints existeront, cette partie deviendra
- *     une simple redondance (voir docs/BACKEND-SIGNATURE.md).
+ *     une simple redondance (voir signature-backend.txt).
  *
  * ── LE POINT DÉLICAT : LES PAGES PIVOTÉES ─────────────────────────────────
  * Les emplacements sont stockés en ratios de la page **telle qu'on la voit**.

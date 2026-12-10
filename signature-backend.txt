@@ -1,0 +1,406 @@
+================================================================================
+   SIGNATURE ET PARAPHE DES COURRIERS — CE QUE LE BACKEND DOIT FOURNIR
+================================================================================
+Projet      : ARCHIVE WEB PRO (new_version_archive) — module GEC / Imputation
+Passerelle  : parseur-awp  (http://archivepro.ci:3500/parseur-awp/:)
+Destinataire: équipe backend
+Auteur      : GBANGBO KOFFI
+Date        : 2026-12-10
+Front associé : src/app/components/gec/signature/
+--------------------------------------------------------------------------------
+
+
+================================================================================
+   1 — LE BESOIN EN UNE PHRASE
+================================================================================
+
+  À la clôture d'une imputation, la VERSION FINALE du fil de discussion est
+  figée en PDF, on désigne UN OU PLUSIEURS SIGNATAIRES, on réserve des PLACES
+  DE SIGNATURE sur les pages, et le document peut au préalable être PARAPHÉ
+  PAGE PAR PAGE — le paraphe étant OPTIONNEL, choisi au moment de la clôture.
+
+
+================================================================================
+   2 — CE QUI EST DÉJÀ FAIT CÔTÉ ANGULAR
+================================================================================
+
+  Tout l'habillage et toute la logique d'écran existent et compilent. Le
+  backend n'a donc RIEN à produire comme interface, seulement des API.
+
+  ÉCRAN / BRIQUE                                   FICHIER
+  ---------------------------------------------    ------------------------------
+  Assistant de clôture en 4 étapes                 widgets/cloture-signature-modal/
+  Choix de la version finale, par DOCUMENT         versions-document.ts
+  Choix des signataires, rôles, ordre              étape 2 de l'assistant
+  Interrupteur paraphe + portée des pages          étape 3 de l'assistant
+  Placement des cadres sur le PDF                  widgets/signature-atelier/
+  Écran du signataire (parapher / signer / refuser) widgets/signer-document-modal/
+  Tracé : spécimen, dessin, import détouré         widgets/signature-pad/
+  Incrustation PDF (pdf-lib), pages pivotées       signature-pdf.ts
+  Modèle de données et URLs attendues              signature-api.ts
+
+  MESURES TRANSITOIRES À REMPLACER PAR LES API DÉCRITES PLUS BAS
+  ─────────────────────────────────────────────────────────────────────────────
+  1. Le dossier de signature est sérialisé dans les MÉTADONNÉES du PDF
+     (champ "Subject", préfixe "ARCHIVEPRO-SIGNATURE:") et le document circule
+     par le fil de la conversation. Chaque geste republie une nouvelle pièce
+     via api/:imputations/message.
+
+  2. AUCUN CONTRÔLE DE TOUR NI D'IDENTITÉ : tout le monde peut signer et
+     parapher. C'est la règle posée pour cette étape du projet ; elle sera
+     levée quand le circuit sera persisté côté serveur.
+
+  3. Le spécimen de signature de l'utilisateur est gardé dans le localStorage
+     du navigateur, donc perdu d'un poste à l'autre.
+
+
+================================================================================
+   3 — ENDPOINT N°1 : CONVERSION EN PDF   *** BLOQUANT ***
+================================================================================
+
+  C'est le SEUL endpoint sans lequel la fonctionnalité reste incomplète.
+  La version finale du fil est un .docx, et un navigateur ne sait pas le
+  convertir fidèlement (polices, styles, mise en page de Word). Une pièce
+  déjà au format PDF ne passe pas par là.
+
+  ROUTE
+  ─────────────────────────────────────────────────────────────────────────────
+     POST   api/:imputations/version-finale-pdf
+
+  CORPS (chiffré AES comme tout le reste du trafic)
+  ─────────────────────────────────────────────────────────────────────────────
+     {
+       "imputation": "<uid de l'imputation>",
+       "piece":      "<id de la pièce à convertir>",
+       "url":        "<url de la pièce, pour information>"
+     }
+
+  RÉPONSE
+  ─────────────────────────────────────────────────────────────────────────────
+     {
+       "status": true,
+       "data": {
+         "url":         "<url du PDF produit>",
+         "nombre_page": 380,
+         "sha256":      "<empreinte du PDF>"
+       }
+     }
+
+  POINTS D'ATTENTION
+  ─────────────────────────────────────────────────────────────────────────────
+  - Conversion par LibreOffice headless (soffice --convert-to pdf) ou par Word
+    en interop. À CONFIRMER : lequel des deux est disponible sur la passerelle.
+    C'est ce qui conditionne le calendrier de tout le lot.
+
+  - PIÈGE : les pièces du document archivé peuvent être PROTÉGÉES PAR MOT DE
+    PASSE (champ password_file de piece_docs, déjà exposé par l'API). Le PDF
+    rendu ici doit être DÉCHIFFRÉ : pdf-lib ne sait pas ouvrir un PDF chiffré,
+    et l'incrustation échouerait sans message compréhensible.
+
+  - Le PDF produit doit rester ACCESSIBLE DURABLEMENT : il sert de source à
+    chaque nouvelle apposition de signature.
+
+
+================================================================================
+   4 — ENDPOINT N°2 : FILIATION DES VERSIONS   (petit, à forte valeur)
+================================================================================
+
+  LE PROBLÈME
+  ─────────────────────────────────────────────────────────────────────────────
+  Chaque passage sur le poste local republie un NOUVEAU fichier : un document
+  qui a circulé chez cinq personnes laisse cinq pièces dans le fil. Pour les
+  regrouper et présenter UNE ligne par document (et non cinq), le front se
+  rabat aujourd'hui sur le NOM produit par le poste :
+
+       <base>_<contributeur>_<horodatage>.docx
+
+  Cela fonctionne, mais reste une heuristique.
+
+  LA SOLUTION
+  ─────────────────────────────────────────────────────────────────────────────
+  L'information exacte existe DÉJÀ côté navigateur : RetourEdition.pieceId
+  porte l'identifiant de la pièce d'origine quand la contribution revient du
+  poste. Il suffit de l'accepter et de le stocker.
+
+     POST   api/:imputations/message        (multipart, DÉJÀ EN SERVICE)
+
+     Champ à ajouter en entrée :
+        piece_source   (string)   id de la pièce dont ce fichier est une
+                                  nouvelle version
+
+     Champ à renvoyer dans chaque fichier du fil :
+        piece_source
+
+  Le front le lit déjà en priorité (versions-document.ts, fonction
+  cleDocument). Coût : une colonne, un champ en entrée, un champ en sortie.
+  Bénéfice : la filiation devient exacte et le repli par le nom disparaît.
+
+
+================================================================================
+   5 — LE CIRCUIT DE SIGNATURE : MODÈLE DE DONNÉES
+================================================================================
+
+  5.1  TABLE  parapheur
+  ─────────────────────────────────────────────────────────────────────────────
+     uid              uuid        clé
+     imputation       uuid        l'imputation clôturée
+     document_nom     varchar     nom lisible du PDF
+     pdf_source       varchar     URL du PDF figé — JAMAIS MODIFIÉ
+     pdf_courant      varchar     URL de la dernière version tamponnée
+     sha256_source    char(64)    empreinte du PDF figé
+     nombre_pages     int
+     statut           enum        BROUILLON | EN_COURS | TERMINE | REFUSE | ANNULE
+     avec_paraphe     bool        choix fait à la clôture
+     pages_paraphe    json        tableau de numéros de page — VIDE = TOUTES
+     ordre            enum        SEQUENTIEL | PARALLELE
+     cree_par         uuid
+     cree_le          timestamp
+
+  5.2  TABLE  parapheur_signataire
+  ─────────────────────────────────────────────────────────────────────────────
+     uid              uuid
+     parapheur        uuid
+     compte           uuid        compte de l'annuaire
+     role             enum        SIGNATAIRE | PARAPHEUR | VISA
+     rang             int         ordre de passage, à partir de 1
+     statut           enum        EN_ATTENTE | PARAPHE | SIGNE | REFUSE
+     motif_refus      text
+     date_action      timestamp   HEURE SERVEUR, jamais celle du poste
+     ip               varchar     trace probante
+     user_agent       varchar     trace probante
+     moyen            enum        SPECIMEN | TRACE | IMPORT
+     otp_valide       bool        si l'OTP est exigé à la signature
+     sha256_avant     char(64)    chaîne d'intégrité
+     sha256_apres     char(64)    chaîne d'intégrité
+
+  5.3  TABLE  parapheur_emplacement
+  ─────────────────────────────────────────────────────────────────────────────
+     uid              uuid
+     parapheur        uuid
+     signataire       uuid        à qui la place revient
+     type             enum        SIGNATURE | PARAPHE
+     page             int         à partir de 1 ; pour un paraphe, page de
+                                  référence du gabarit
+     x                decimal(6,5)
+     y                decimal(6,5)
+     largeur          decimal(6,5)
+     hauteur          decimal(6,5)
+
+     *** NE JAMAIS STOCKER DE PIXELS ***
+     x, y, largeur et hauteur sont des RATIOS DE LA PAGE AFFICHÉE, de 0 à 1.
+     Un emplacement posé à 150 % de zoom doit retomber au même endroit à 50 %,
+     sur un autre écran et dans le PDF produit.
+     x et y désignent le coin SUPÉRIEUR GAUCHE, comme à l'écran.
+
+  5.4  TABLE  parapheur_specimen
+  ─────────────────────────────────────────────────────────────────────────────
+     compte           uuid
+     type             enum        SIGNATURE | PARAPHE
+     image            blob ou URL — PNG à FOND TRANSPARENT
+     maj_le           timestamp
+
+
+================================================================================
+   6 — LES ENDPOINTS DU CIRCUIT
+================================================================================
+
+  Tous chiffrés AES comme le reste du trafic, Authorization porté par
+  access_token.
+
+  6.1  CRÉER LE CIRCUIT
+  ─────────────────────────────────────────────────────────────────────────────
+     POST   api/:parapheurs
+
+     {
+       "imputation":   "<uid>",
+       "piece":        "<id de la pièce retenue comme version finale>",
+       "document_nom": "Projet de reponse DGI.pdf",
+       "avec_paraphe": true,
+       "pages_paraphe": [],
+       "ordre":        "SEQUENTIEL",
+       "signataires": [
+         { "compte": "<uid>", "role": "SIGNATAIRE", "rang": 1 },
+         { "compte": "<uid>", "role": "PARAPHEUR",  "rang": 2 }
+       ],
+       "emplacements": [
+         { "signataire_rang": 1, "type": "SIGNATURE", "page": 380,
+           "x": 0.08, "y": 0.84, "largeur": 0.26, "hauteur": 0.085 },
+         { "signataire_rang": 2, "type": "PARAPHE", "page": 1,
+           "x": 0.87, "y": 0.93, "largeur": 0.09, "hauteur": 0.032 }
+       ]
+     }
+
+     Le serveur : fige le PDF, calcule son empreinte, crée les lignes,
+     INCRUSTE LES PLACES RÉSERVÉES, passe le circuit en EN_COURS, notifie le
+     premier rang (ou tout le monde si PARALLELE), et rend le parapheur
+     complet.
+
+  6.2  LIRE UN CIRCUIT
+  ─────────────────────────────────────────────────────────────────────────────
+     GET    api/:parapheurs/detail?uid=<uid>
+     GET    api/:parapheurs?imputation=<uid>
+     GET    api/:parapheurs?compte=<uid>&statut=EN_COURS
+            → sert à construire la liste « ce que j'ai à signer »
+
+  6.3  PARAPHER
+  ─────────────────────────────────────────────────────────────────────────────
+     POST   api/:parapheurs/parapher
+
+     {
+       "parapheur":  "<uid>",
+       "signataire": "<uid de la ligne>",
+       "trace":      "data:image/png;base64,…",
+       "enregistrer_specimen": true
+     }
+
+     *** UN SEUL APPEL PARAPHE TOUTES LES PAGES RETENUES ***
+     Le serveur réplique le gabarit sur chaque page de pages_paraphe (ou sur
+     toutes si la liste est vide). Sur un document de 380 pages, l'écran ne
+     doit jamais demander 380 clics — et l'API ne doit jamais demander 380
+     appels.
+
+  6.4  SIGNER
+  ─────────────────────────────────────────────────────────────────────────────
+     POST   api/:parapheurs/signer
+
+     {
+       "parapheur":  "<uid>",
+       "signataire": "<uid de la ligne>",
+       "trace":      "data:image/png;base64,…",
+       "enregistrer_specimen": true,
+       "otp":        "123456"
+     }
+
+  6.5  REFUSER
+  ─────────────────────────────────────────────────────────────────────────────
+     POST   api/:parapheurs/refuser
+
+     { "parapheur": "<uid>", "signataire": "<uid>", "motif": "…" }
+
+     Le circuit passe en REFUSE, un message part dans le fil, l'émetteur est
+     notifié.
+
+  6.6  SPÉCIMEN
+  ─────────────────────────────────────────────────────────────────────────────
+     GET    api/:parapheurs/specimen?type=SIGNATURE
+     POST   api/:parapheurs/specimen
+            { "type": "SIGNATURE", "image": "data:image/png;base64,…" }
+
+
+================================================================================
+   7 — L'INCRUSTATION CÔTÉ SERVEUR : LES RÈGLES À RESPECTER
+================================================================================
+
+  Le front sait déjà le faire (signature-pdf.ts peut servir de référence),
+  mais L'INCRUSTATION DÉFINITIVE DOIT SE FAIRE CÔTÉ SERVEUR : chaque signature
+  doit sceller l'état précédent, et un PDF reconstruit depuis des données
+  venues du navigateur n'a aucune valeur probante.
+
+  RÈGLE 1 — TOUJOURS REPARTIR DE pdf_source
+  ─────────────────────────────────────────────────────────────────────────────
+     Jamais d'un PDF déjà tamponné. Redessiner l'ensemble des gestes connus.
+     Sinon les cartouches se superposent et une place réservée transparaît
+     sous la signature qui la remplit.
+
+  RÈGLE 2 — LES PAGES PIVOTÉES
+  ─────────────────────────────────────────────────────────────────────────────
+     Les ratios décrivent la page TELLE QU'ON LA VOIT ; l'espace utilisateur
+     du PDF, lui, ignore /Rotate. Sur un document mixte portrait/paysage,
+     ignorer cette rotation fait tomber les cartouches de travers, hors page.
+
+     Avec  w, h = taille de la boîte média
+           θ    = rotation de la page
+           vx, vy = point mesuré depuis le coin SUPÉRIEUR GAUCHE de la page
+                    affichée
+
+        θ = 0      →   x = vx        y = h - vy
+        θ = 90     →   x = vy        y = vx
+        θ = 180    →   x = w - vx    y = vy
+        θ = 270    →   x = w - vy    y = h - vx
+
+     Le contenu doit en outre être dessiné avec une rotation de θ (sens
+     ANTI-HORAIRE) pour se lire à l'endroit, en ancrant chaque bloc sur
+     l'image de son coin bas-gauche VU À L'ÉCRAN.
+
+  RÈGLE 3 — INTÉGRER CHAQUE IMAGE DE TRACÉ UNE SEULE FOIS
+  ─────────────────────────────────────────────────────────────────────────────
+     Puis la référencer sur toutes les pages. Intégrée 380 fois, elle fait
+     exploser la taille du fichier.
+
+  RÈGLE 4 — LES POLICES
+  ─────────────────────────────────────────────────────────────────────────────
+     Les polices PDF standard sont encodées en WinAnsi. Un guillemet courbe ou
+     un tiret long venu d'un copier-coller bureautique FAIT ÉCHOUER
+     l'écriture. Soit on assainit (voir la fonction nettoyer() de
+     signature-pdf.ts), soit on embarque une police Unicode.
+
+  RÈGLE 5 — LE CONTENU DES BLOCS
+  ─────────────────────────────────────────────────────────────────────────────
+     Le CARTOUCHE de signature contient : le tracé, le nom, la qualité, la
+     date (HEURE SERVEUR) et une référence du geste.
+     Le PARAPHE reste minuscule : les initiales dans un cadre d'environ
+     70 x 30 points.
+
+
+================================================================================
+   8 — NOTIFICATIONS
+================================================================================
+
+  À brancher sur le module de notifications existant (API io-*).
+  Le lien du mail pointe sur le LIEN PROFOND déjà en service :
+
+     https://<hôte>/gec/imputation/<uid de l'imputation>
+
+  Un signataire non connecté passe par l'authentification et revient
+  automatiquement sur la conversation (mécanisme dans protect/retour-url.ts).
+  Le lien mis dans le mail n'a donc PAS besoin de paramètre supplémentaire.
+
+  Si un écran dédié /gec/parapheur/<uid> est souhaité plus tard, il se
+  branchera de la même façon.
+
+  RELANCES : à l'échéance, puis périodiquement, avec un délai au bout duquel
+  l'émetteur peut reprendre la main sur un signataire qui ne répond pas.
+
+
+================================================================================
+   9 — CE QUI RESTE À TRANCHER AVEC LE CLIENT
+================================================================================
+
+  1. OTP À LA SIGNATURE — la brique existe déjà dans le projet
+     (/auth/confirme-auth-otp, champ double_auth au niveau société).
+     Oui ou non ?
+
+  2. CIRCUITS TYPES PAR TYPE DE DOCUMENT — une « Note de service » part
+     toujours Chef de service → SG → DG. À prévoir dans /records-management,
+     à côté des types de documents.
+
+  3. PAGE DE GARDE « CERTIFICAT DE SIGNATURE » + QR DE VÉRIFICATION —
+     attendue, ou superflue pour un usage interne ?
+
+  4. LA CLÔTURE EST-ELLE BLOQUÉE tant que le circuit n'est pas terminé, ou
+     enregistrée tout de suite avec un badge « En signature (2/3) » ?
+     Le front fait aujourd'hui la seconde : un signataire absent ne gèle pas
+     le dossier.
+
+  5. LIBREOFFICE OU WORD CÔTÉ SERVEUR pour la conversion — c'est ce qui
+     conditionne le calendrier.
+
+
+================================================================================
+   10 — VALEUR JURIDIQUE : À DIRE AU CLIENT SANS DÉTOUR
+================================================================================
+
+  Ce qui est construit est une SIGNATURE ÉLECTRONIQUE SIMPLE : opposable en
+  interne, recevable comme commencement de preuve par écrit.
+
+  Ce n'est PAS une signature QUALIFIÉE au sens d'un certificat délivré par un
+  prestataire agréé. Si le client en a besoin pour des actes engageants
+  vis-à-vis de tiers, il faudra passer par un prestataire.
+
+  Le modèle décrit ici accueille cette évolution SANS ÊTRE REFAIT, parce que
+  le PDF aplati et la trace d'audit restent deux choses séparées.
+
+
+================================================================================
+   FIN
+================================================================================

@@ -11,7 +11,7 @@
  *
  * ── COMMENT LA FILIATION EST ÉTABLIE ──────────────────────────────────────
  * 1. `piece_source` si l'API la renseigne — c'est la bonne façon, et elle est
- *    décrite dans docs/BACKEND-SIGNATURE.md : l'identifiant de la pièce
+ *    décrite dans signature-backend.txt : l'identifiant de la pièce
  *    d'origine est connu du navigateur au moment où la contribution revient
  *    du poste (`RetourEdition.pieceId`), il suffit de le transmettre.
  * 2. À défaut, le nom : le poste nomme ses retours
