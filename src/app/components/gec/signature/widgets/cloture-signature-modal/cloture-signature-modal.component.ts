@@ -566,6 +566,9 @@ export class ClotureSignatureModalComponent implements OnInit {
         const form = new FormData();
         form.append('imputation', this.imputation!.uid);
         form.append('contenu', texte);
+        // Mème marqueur que les gestes qui suivront : toute la série du
+        // circuit porte le mème type, mème si celui-ci part avant la clôture.
+        form.append('type', 'SIGNATURE');
         // Le tampon est copié : `Blob` conserve une vue sur la mémoire, et
         // `pdf.save()` rend un tableau qui peut être réutilisé ensuite.
         const copie = new Uint8Array(octets);

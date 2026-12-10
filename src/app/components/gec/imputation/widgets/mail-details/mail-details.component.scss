@@ -1069,3 +1069,13 @@
         background: rgba(5, 150, 105, 0.18);
     }
 }
+
+/* Le circuit de signature survit à la clôture : la mention est mise en avant
+   dans le bandeau, sinon elle se noie dans la phrase qui annonce justement
+   que plus rien n'est possible. */
+.imput-close-suite {
+    display: block;
+    margin-top: 6px;
+    font-weight: 600;
+    color: #047857;
+}

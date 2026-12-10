@@ -252,6 +252,16 @@
               }
               Plus aucun message ne peut être ajouté, et les actions de suivi
               sont désormais fermées.
+              <!-- La clôture ne doit pas laisser croire que le circuit de
+                   signature est mort avec le dossier : tant qu'il reste des
+                   places à remplir, il continue. Le dire ici évite qu'on
+                   cherche en vain comment signer. -->
+              @if(pieceASigner) {
+                <b class="imput-close-suite">
+                  Les signatures et paraphes en cours peuvent se poursuivre :
+                  utilisez le bouton « Signer » sur le document ci-dessus.
+                </b>
+              }
             </span>
           </div>
         </div>

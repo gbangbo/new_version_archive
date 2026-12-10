@@ -289,6 +289,12 @@ export class SignerDocumentModalComponent implements OnInit {
         const form = new FormData();
         form.append('imputation', this.imputation!.uid);
         form.append('contenu', texte);
+        // Marqueur de message de service. L'imputation est CLÔTURÉE à ce
+        // stade, et une conversation close n'accepte plus de message
+        // ordinaire : c'est ce champ qui autorise le serveur à laisser passer
+        // les gestes du circuit, sans pour autant rouvrir le dossier ni ses
+        // actions de suivi. Contrat : signature-backend.txt, section 6.7.
+        form.append('type', 'SIGNATURE');
         form.append('fichiers',
             new Blob([copie], {type: 'application/pdf'}),
             this.dossier!.documentNom || 'document-signe.pdf');

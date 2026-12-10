@@ -287,6 +287,56 @@ Front associé : src/app/components/gec/signature/
             { "type": "SIGNATURE", "image": "data:image/png;base64,…" }
 
 
+  6.7  LE FIL D'UNE IMPUTATION CLÔTURÉE   *** EXIGENCE, ARBITRÉE ***
+  ─────────────────────────────────────────────────────────────────────────────
+     CONSTAT : une imputation clôturée VERROUILLE l'ajout de message dans la
+     conversation. Côté Angular le verrou est dans mail-details : le composeur
+     disparaît au profit d'un bandeau « Conversation clôturée », l'édition
+     Word sur le poste est coupée, et envoyerReponse() refuse d'émettre.
+
+     OR le circuit de signature, tel qu'il est écrit aujourd'hui, republie le
+     document dans le fil À CHAQUE GESTE — donc APRÈS la clôture. L'écran du
+     signataire n'emprunte pas le composeur, il appelle api/:imputations/message
+     directement : le verrou du navigateur ne l'arrête pas. Reste la question
+     que seul le backend peut trancher :
+
+        LE SERVEUR REFUSE-T-IL UN MESSAGE SUR UNE IMPUTATION CLÔTURÉE ?
+
+     S'il refuse, le circuit casse dès la première signature.
+
+     DÉCISION DU CLIENT (2026-12-10) : LES SIGNATURES DOIVENT POUVOIR
+     CONTINUER APRÈS LA CLÔTURE. La clôture garde donc le sens que le client
+     lui donne — « à la clôture, on met à la signature » — et c'est le serveur
+     qui doit laisser passer les gestes du circuit.
+
+     CE QUE LE SERVEUR DOIT FAIRE
+        api/:imputations/message DOIT accepter un message sur un dossier clos
+        LORSQU'IL PORTE LE MARQUEUR :
+
+              type = "SIGNATURE"
+
+        Le front l'envoie déjà, dans le même multipart que le fichier, aussi
+        bien à la mise à la signature qu'à chaque geste
+        (cloture-signature-modal et signer-document-modal).
+
+        Règles associées :
+        - ces messages sont VISIBLES dans le fil, comme les autres ;
+        - ils n'OUVRENT PAS le dossier : aucune action de suivi (transfert,
+          traitement, validation, nouvelle clôture) ne redevient possible ;
+        - un message SANS ce marqueur reste refusé sur un dossier clos, le
+          verrou d'origine est conservé tel quel ;
+        - l'édition Word sur le poste reste coupée : on ne reprend pas la
+          rédaction d'un document dont le circuit de signature est lancé.
+
+     CÔTÉ ANGULAR, C'EST DÉJÀ EN PLACE
+        - l'écran du signataire n'emprunte pas le composeur, il appelle
+          l'endpoint directement : le verrou du navigateur ne le gêne pas ;
+        - le bouton « Signer » reste affiché sur le document d'un dossier clos
+          (mail-details, estASigner) ;
+        - le bandeau « Conversation clôturée » annonce explicitement que les
+          signatures et paraphes en cours peuvent se poursuivre.
+
+
 ================================================================================
    7 — L'INCRUSTATION CÔTÉ SERVEUR : LES RÈGLES À RESPECTER
 ================================================================================
@@ -377,10 +427,10 @@ Front associé : src/app/components/gec/signature/
   3. PAGE DE GARDE « CERTIFICAT DE SIGNATURE » + QR DE VÉRIFICATION —
      attendue, ou superflue pour un usage interne ?
 
-  4. LA CLÔTURE EST-ELLE BLOQUÉE tant que le circuit n'est pas terminé, ou
-     enregistrée tout de suite avec un badge « En signature (2/3) » ?
-     Le front fait aujourd'hui la seconde : un signataire absent ne gèle pas
-     le dossier.
+  4. [TRANCHÉ le 2026-12-10] La clôture a lieu tout de suite, et LES
+     SIGNATURES CONTINUENT APRÈS. Le serveur doit donc accepter les messages
+     portant type = "SIGNATURE" sur un dossier clos. Voir la section 6.7, qui
+     n'est plus une question mais une exigence.
 
   5. LIBREOFFICE OU WORD CÔTÉ SERVEUR pour la conversion — c'est ce qui
      conditionne le calendrier.

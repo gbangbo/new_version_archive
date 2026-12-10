@@ -1,0 +1,164 @@
+
+## 5. Le circuit de signature — modèle de données
+
+### 5.1 Table `parapheur`
+
+| Colonne | Type | Remarque |
+|---|---|---|
+| `uid` | uuid | clé |
+| `imputation` | uuid | l'imputation clôturée |
+| `document_nom` | varchar | nom lisible du PDF |
+| `pdf_source` | varchar | URL du PDF figé, **jamais modifié** |
+| `pdf_courant` | varchar | URL de la dernière version tamponnée |
+| `sha256_source` | char(64) | empreinte du PDF figé |
+| `nombre_pages` | int | |
+| `statut` | enum | `BROUILLON`, `EN_COURS`, `TERMINE`, `REFUSE`, `ANNULE` |
+| `avec_paraphe` | bool | choix fait à la clôture |
+| `pages_paraphe` | json | tableau de numéros de page ; **vide = toutes** |
+| `ordre` | enum | `SEQUENTIEL`, `PARALLELE` |
+| `cree_par` | uuid | |
+| `cree_le` | timestamp | |
+
+### 5.2 Table `parapheur_signataire`
+
+| Colonne | Type | Remarque |
+|---|---|---|
+| `uid` | uuid | |
+| `parapheur` | uuid | |
+| `compte` | uuid | compte de l'annuaire |
+| `role` | enum | `SIGNATAIRE`, `PARAPHEUR`, `VISA` |
+| `rang` | int | ordre de passage, à partir de 1 |
+| `statut` | enum | `EN_ATTENTE`, `PARAPHE`, `SIGNE`, `REFUSE` |
+| `motif_refus` | text | |
+| `date_action` | timestamp | **heure serveur**, jamais celle du poste |
+| `ip`, `user_agent` | varchar | trace probante |
+| `moyen` | enum | `SPECIMEN`, `TRACE`, `IMPORT` — comment le tracé a été produit |
+| `otp_valide` | bool | si l'OTP est exigé à la signature |
+| `sha256_avant`, `sha256_apres` | char(64) | chaîne d'intégrité |
+
+### 5.3 Table `parapheur_emplacement`
+
+| Colonne | Type | Remarque |
+|---|---|---|
+| `uid` | uuid | |
+| `parapheur` | uuid | |
+| `signataire` | uuid | à qui la place revient |
+| `type` | enum | `SIGNATURE`, `PARAPHE` |
+| `page` | int | à partir de 1 ; pour un paraphe, page de référence du gabarit |
+| `x`, `y`, `largeur`, `hauteur` | decimal(6,5) | **ratios de la page affichée, 0 à 1** |
+
+> **Ne jamais stocker de pixels.** Un emplacement posé à 150 % de zoom doit
+> retomber au même endroit à 50 %, sur un autre écran et dans le PDF produit.
+> `x`/`y` désignent le coin **supérieur gauche**, comme à l'écran.
+
+### 5.4 Table `parapheur_specimen`
+
+| Colonne | Type |
+|---|---|
+| `compte` | uuid |
+| `type` | enum `SIGNATURE`, `PARAPHE` |
+| `image` | blob ou URL — PNG à fond transparent |
+| `maj_le` | timestamp |
+
+---
+
+## 6. Les endpoints du circuit
+
+Tous chiffrés AES comme le reste, `Authorization` porté par `access_token`.
+
+### 6.1 Créer le circuit
+
+```
+POST  api/:parapheurs
+```
+
+```json
+{
+  "imputation": "<uid>",
+  "piece": "<id de la pièce retenue comme version finale>",
+  "document_nom": "Projet de reponse DGI.pdf",
+  "avec_paraphe": true,
+  "pages_paraphe": [],
+  "ordre": "SEQUENTIEL",
+  "signataires": [
+    {"compte": "<uid>", "role": "SIGNATAIRE", "rang": 1},
+    {"compte": "<uid>", "role": "PARAPHEUR",  "rang": 2}
+  ],
+  "emplacements": [
+    {"signataire_rang": 1, "type": "SIGNATURE", "page": 380,
+     "x": 0.08, "y": 0.84, "largeur": 0.26, "hauteur": 0.085},
+    {"signataire_rang": 2, "type": "PARAPHE", "page": 1,
+     "x": 0.87, "y": 0.93, "largeur": 0.09, "hauteur": 0.032}
+  ]
+}
+```
+
+Le serveur : fige le PDF, calcule son empreinte, crée les lignes, **incruste
+les places réservées**, passe le circuit en `EN_COURS`, notifie le premier
+rang (ou tout le monde si `PARALLELE`), et rend le `parapheur` complet.
+
+### 6.2 Lire un circuit
+
+```
+GET  api/:parapheurs/detail?uid=<uid>
+GET  api/:parapheurs?imputation=<uid>
+GET  api/:parapheurs?compte=<uid>&statut=EN_COURS     → « ce que j'ai à signer »
+```
+
+### 6.3 Parapher
+
+```
+POST  api/:parapheurs/parapher
+```
+
+```json
+{
+  "parapheur": "<uid>",
+  "signataire": "<uid de la ligne>",
+  "trace": "data:image/png;base64,…",
+  "enregistrer_specimen": true
+}
+```
+
+**Un seul appel paraphe toutes les pages retenues.** Le serveur réplique le
+gabarit sur chaque page de `pages_paraphe` (ou toutes si la liste est vide).
+Sur un document de 380 pages, l'écran ne doit jamais demander 380 clics — et
+l'API ne doit jamais demander 380 appels.
+
+### 6.4 Signer
+
+```
+POST  api/:parapheurs/signer
+```
+
+```json
+{
+  "parapheur": "<uid>",
+  "signataire": "<uid de la ligne>",
+  "trace": "data:image/png;base64,…",
+  "enregistrer_specimen": true,
+  "otp": "123456"
+}
+```
+
+### 6.5 Refuser
+
+```
+POST  api/:parapheurs/refuser
+```
+
+```json
+{"parapheur": "<uid>", "signataire": "<uid>", "motif": "…"}
+```
+
+Le circuit passe en `REFUSE`, un message part dans le fil, l'émetteur est
+notifié.
+
+### 6.6 Spécimen
+
+```
+GET   api/:parapheurs/specimen?type=SIGNATURE
+POST  api/:parapheurs/specimen     {"type": "SIGNATURE", "image": "data:image/png;base64,…"}
+```
+
+---
