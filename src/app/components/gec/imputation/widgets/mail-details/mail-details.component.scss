@@ -1105,7 +1105,14 @@
 .vis-postit {
     position: absolute;
     box-sizing: border-box;
-    padding: 7.5% 7.5% 6%;
+    /* Marges en `em`, surtout PAS en pourcentage : le post-it est en
+       `position: absolute`, et un padding en % se calcule alors sur la largeur
+       de la PAGE, pas sur la sienne. Il mangeait la moitié de sa largeur et le
+       texte se retrouvait écrasé dans une colonne au milieu.
+       `em` suit la taille de police, elle-même proportionnelle à la largeur du
+       post-it : on retrouve les proportions du dessin canvas (pad = largeur
+       x 0.075, police de base = largeur x 0.059, donc 1.27em). */
+    padding: 1.27em 1.27em 1.14em;
     background: #FBEE92;
     border-bottom: 2px solid #E9D86A;
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
@@ -1163,7 +1170,7 @@
 }
 
 .vis-postit-entete {
-    margin: 0 0 6%;
+    margin: 0 0 0.9em;
     font-size: 1.05em;
     font-weight: 700;
     color: #00366E;
@@ -1171,17 +1178,21 @@
 }
 
 .vis-postit-ligne {
-    margin: 0 0 3%;
-    font-size: 0.82em;
-    line-height: 1.45;
+    margin: 0;
+    font-size: 0.83em;
+    /* Même interligne que le canvas (tailleTexte x 1.55) : les lignes y sont
+       posées à cet écart, sans marge supplémentaire entre les champs. */
+    line-height: 1.55;
+    /* `break-word` et non `break-all` : une référence longue passe à la ligne
+       entre ses segments au lieu d'être coupée au milieu d'un mot. */
     word-break: break-word;
 }
 
 .vis-postit-pied {
-    margin: 5% 0 0;
-    padding-top: 5%;
+    margin: 0.9em 0 0;
+    padding-top: 0.5em;
     border-top: 1px solid rgba(31, 41, 55, 0.25);
-    font-size: 0.78em;
+    font-size: 0.76em;
     font-weight: 700;
     line-height: 1.5;
 }
