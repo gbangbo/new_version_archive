@@ -682,3 +682,52 @@
   height: 40px !important;
   opacity: 0.5;
 }
+
+/* ═══════════════════════════════════════
+   ALIGNEMENT SUR LES AUTRES ÉCRANS
+   ───────────────────────────────────────
+   Cet écran était resté sur l'ancienne feuille de style : lignes plus hautes,
+   police plus grosse, aucun filet de cellule et aucune adaptation aux petites
+   largeurs. Le lot ci-dessous est celui de `rh/absence`, son voisin direct
+   dans le menu, et il doit rester identique au sien.
+═══════════════════════════════════════ */
+
+:host ::ng-deep .ant-table-tbody > tr > td {
+  font-size: 12px !important;
+  color: #374151 !important;
+  vertical-align: middle !important;
+  border-bottom: 1px solid #F1F5F9 !important;
+  border-right: 1px solid #F1F5F9 !important;
+  transition: background 0.12s;
+}
+
+/* Densité des lignes : c'est ce qui rend le tableau compact comme ailleurs. */
+:host ::ng-deep .ant-table-tbody > tr > td {
+  padding: 0 12px !important;
+}
+
+:host ::ng-deep .ant-table-thead > tr > th {
+  padding: 7px 12px !important;
+}
+
+@media (max-width: 768px) {
+  :host ::ng-deep .ant-table-tbody > tr > td,
+  :host ::ng-deep .ant-table-thead > tr > th {
+    font-size: 11px !important;
+    padding: 7px 8px !important;
+  }
+}
+
+@media (max-width: 576px) {
+  :host ::ng-deep .ant-table-tbody > tr > td,
+  :host ::ng-deep .ant-table-thead > tr > th {
+    font-size: 10px !important;
+    padding: 6px 6px !important;
+  }
+
+  ::ng-deep .support-ticket-table thead tr th:first-child,
+  ::ng-deep .support-ticket-table tbody tr td:first-child {
+    min-width: unset !important;
+    width: auto !important;
+  }
+}

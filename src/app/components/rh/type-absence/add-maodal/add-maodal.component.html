@@ -1,13 +1,20 @@
-<div class="modal  fade show modal-backdrop">
-    <div class="modal-dialog modal-dialog-centered modal-md">
-        <div class="modal-content category-popup">
-            <div class="modal-header">
-                <h5 class="modal-title">
+<div class="fv-backdrop" (click)="closeModal()">
+    <div class="fv-panel" (click)="$event.stopPropagation()">
+
+        <div class="fv-header">
+            <div class="fv-header-titles">
+                <span class="fv-title">
+                    <i class="fa-regular fa-clipboard"></i>
                     {{validationForm.value.idtype_absence ? 'MODIFIER LE TYPE D\'ABSENCE':'AJOUTER UN TYPE D\'ABSENCE'}}
-                </h5>
-                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close" (click)="closeModal()"></button>
+                </span>
+                <span class="fv-subtitle">Renseignez les informations du type d'absence</span>
             </div>
-            <div class="modal-body p-0 custom-input">
+            <button class="fv-close" type="button" (click)="closeModal()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="fv-body custom-input custom-scrollbar">
                 <div class="text-start">
                     <div class="p-20">
                         <div class="alert alert-danger flex items-center gap-3" role="alert"
@@ -96,7 +103,6 @@
                         </form>
                     </div>
                 </div>
-            </div>
         </div>
     </div>
 </div>
