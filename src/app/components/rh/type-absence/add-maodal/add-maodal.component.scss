@@ -1,7 +1,11 @@
-// ═══════════════════════════════════════
-// SHELL MODAL (repris de documents-envoyes)
-// ═══════════════════════════════════════
-.fv-backdrop {
+/* ═══════════════════════════════════════
+   COQUE DU POPUP
+   ───────────────────────────────────────
+   Reprise telle quelle de /flash-infos (`faq.component.scss`). Les deux
+   doivent rester identiques : si l'une bouge, bouger l'autre.
+═══════════════════════════════════════ */
+
+.fi-backdrop {
   position: fixed;
   inset: 0;
   z-index: 99999;
@@ -13,102 +17,141 @@
   padding: 16px;
 }
 
-.fv-panel {
-  width: 560px;
-  max-width: 96vw;
+.fi-panel {
+  width: 520px;
+  max-width: 94vw;
   max-height: 92vh;
   background: #fff;
-  border-radius: 8px;
+  border-radius: 5px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
 }
 
-.fv-header {
+.fi-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
+  padding: 14px 18px;
   background-color: rgba(0, 54, 110);
   color: #fff;
   flex-shrink: 0;
 }
 
-.fv-header-titles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+.fi-title { font-size: 14px; font-weight: 700; i { margin-right: 6px; } }
 
-.fv-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-
-  i { margin-right: 6px; }
-}
-
-.fv-subtitle {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.fv-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.fi-close {
   width: 30px;
   height: 30px;
   border: none;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
   border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
   cursor: pointer;
-  flex-shrink: 0;
-
-  &:hover { background: rgba(255, 255, 255, 0.25); }
+  &:hover { background: rgba(255, 255, 255, 0.3); }
 }
 
-.fv-body {
-  flex: 1;
+/* Le formulaire s'intercale entre le panneau et le corps : sans cette règle,
+   il deviendrait l'unique enfant flexible et le corps ne défilerait plus. */
+.fi-form {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
+  overflow: hidden;
+}
+
+.fi-body {
+  padding: 18px;
   overflow-y: auto;
+  min-height: 0;
 }
 
-
-.newBtn {
-  background-color: #00141e !important;
+.fi-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12.5px;
 }
 
-.btnAdd {
-  background-color: rgb(115 102 255 / 14%) !important
+.fi-field { margin-bottom: 14px; }
+
+.fi-input {
+  width: 100%;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 13px;
+  color: #1e293b;
+  background: #f8fafc;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+
+  &::placeholder { color: #c0cad6; }
+  &:focus { border-color: rgba(0, 54, 110, 0.7); background: #fff; box-shadow: 0 0 0 3px rgba(0, 54, 110, 0.1); }
 }
 
-.icoColor {
-  //color: #00141e !important;
+/* /flash-infos n'a pas de validation par champ : on garde celle d'ici, dans
+   la même teinte que `.fi-alert` pour ne pas réintroduire un second style. */
+.fi-input-invalide {
+  border-color: #fca5a5;
+  background: #fef2f2;
+
+  &:focus { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12); }
 }
 
+.fi-erreur {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #b91c1c;
+}
+
+.fi-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid #eef2f7;
+  flex-shrink: 0;
+}
+
+.fi-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
+}
+
+.fi-btn-cancel { background: #f1f5f9; color: #475569; &:hover { background: #e2e8f0; } }
+
+.fi-btn-confirm {
+  background: rgba(0, 54, 110);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 54, 110, 0.25);
+  &:hover:not(:disabled) { background: #003a75; }
+}
+
+/* ── Hors charte : propre à cet écran ── */
 
 .select-loader {
   position: absolute;
   right: 12px;
   top: 70%;
   transform: translateY(-50%);
-}
-
-
-::ng-deep .image-preview {
-  width: 458px !important;
-}
-
-::ng-deep .image-upload-container {
-  max-width: 800px !important;
 }
 
 /* force la barre de recherche */

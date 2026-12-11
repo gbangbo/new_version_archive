@@ -43,87 +43,10 @@
   }
 }
 
-/* ═══════════════════════════════════════
-   HEADERS
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-thead > tr > th {
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  color: #262626 !important;
-  background: #fafafa !important;
-  padding: 10px 12px !important;
-
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-}
-
-/* Layout titre + icônes */
-::ng-deep .ant-table-column-sorters {
-  display: flex !important;
-  align-items: center !important;
-  gap: 4px;
-  min-width: 0 !important;
-}
-
-::ng-deep .ant-table-column-title {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Couleur active tri */
-::ng-deep .ant-table-column-sorter-up.active .anticon,
-::ng-deep .ant-table-column-sorter-down.active .anticon {
-  color: #1677ff !important;
-}
-
-/* Icône filtre */
-::ng-deep .ant-table-filter-trigger {
-  display: inline-flex !important;
-  align-items: center !important;
-  color: #bfbfbf;
-  font-size: 12px !important;
-  padding: 0 2px !important;
-}
-
-::ng-deep .ant-table-filter-trigger.active {
-  color: #1677ff !important;
-}
-
-::ng-deep .ant-table-column-has-sorters {
-  cursor: pointer !important;
-}
-
-::ng-deep .ant-table-column-has-sorters:hover {
-  background: #f0f7ff !important;
-}
-
-::ng-deep .ant-table-column-has-sorters:active {
-  background: #e0edff !important;
-}
-
-/* ═══════════════════════════════════════
-   BODY CELLS
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-tbody > tr > td {
-  font-size: 13px !important;
-  color: #434343;
-  padding: 8px 12px !important;
-  vertical-align: middle;
-}
-
-::ng-deep .ant-table-tbody > tr:nth-child(even) > td {
-  background: #fafafa;
-}
-
-::ng-deep .ant-table-tbody > tr:hover > td {
-  background: #e6f4ff !important;
-}
+/* Les retouches ng-zorro ont été retirées : cet écran n'a plus de nz-table.
+   Elles étaient écrites sans préfixe `:host`, donc elles fuyaient dans le
+   document entier et continuaient d'agir sur les tableaux des autres écrans.
+*/
 
 /* ═══════════════════════════════════════
    CELLULES EDITABLES
@@ -193,62 +116,6 @@
   border-radius: 4px !important;
   padding: 1px 8px !important;
 }
-
-/* ═══════════════════════════════════════
-   PAGINATION
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-pagination {
-  padding: 12px 16px !important;
-  margin: 0 !important;
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-::ng-deep .ant-pagination-total-text {
-  font-size: 13px;
-  color: #595959;
-}
-
-::ng-deep .ant-pagination-total-text strong {
-  color: #262626;
-  font-weight: 600;
-}
-
-/* ═══════════════════════════════════════
-   SCROLLBAR
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-body {
-  scrollbar-width: thin;
-  scrollbar-color: #d9d9d9 transparent;
-}
-
-::ng-deep .ant-table-body::-webkit-scrollbar {
-  height: 6px;
-}
-
-::ng-deep .ant-table-body::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 3px;
-}
-
-
-::ng-deep .ant-table-thead span::after {
-  content: none !important;
-}
-
-::ng-deep table thead tr th span::before {
-  content: none !important;
-}
-
-::ng-deep table thead tr th span {
-
-  right: 0px !important;
-}
-
-
-//--------
 
 .btn-edit-ghost {
   cursor: pointer;
@@ -669,14 +536,6 @@
   display: none;
 }
 
-::ng-deep .ant-table-thead th:nth-child(5), // ← remplacez N par le numéro de colonne
-::ng-deep .ant-table-tbody td:nth-child(5) {
-  max-width: 50px !important;
-  min-width: 50px !important;
-  width: 50px !important;
-}
-
-
 ::ng-deep .icon-inbox > svg {
   width: 40px !important;
   height: 40px !important;
@@ -684,50 +543,312 @@
 }
 
 /* ═══════════════════════════════════════
-   ALIGNEMENT SUR LES AUTRES ÉCRANS
+   TABLEAU EN GRILLE
    ───────────────────────────────────────
-   Cet écran était resté sur l'ancienne feuille de style : lignes plus hautes,
-   police plus grosse, aucun filet de cellule et aucune adaptation aux petites
-   largeurs. Le lot ci-dessous est celui de `rh/absence`, son voisin direct
-   dans le menu, et il doit rester identique au sien.
+   Repris de `documents/mes-documents`, colonnes adaptées à cet écran.
+   Les deux doivent rester identiques : si l'un bouge, bouger l'autre.
 ═══════════════════════════════════════ */
 
-:host ::ng-deep .ant-table-tbody > tr > td {
-  font-size: 12px !important;
-  color: #374151 !important;
-  vertical-align: middle !important;
-  border-bottom: 1px solid #F1F5F9 !important;
-  border-right: 1px solid #F1F5F9 !important;
+$col-type: 180px;
+$col-libelle: 320px;
+$col-duree: 120px;
+$col-date: 120px;
+$col-actions: 90px;
+$tt-min-width: $col-type + $col-libelle + $col-duree + $col-date + $col-actions;
+
+.tree-table-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-top: 1px solid #E2E8F0;
+  overflow-x: auto;                     // défilement horizontal uniquement
+  overflow-y: hidden;                   // pas d'ascenseur vertical : la page défile
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    height: 0;                          // remplacée par .tt-hscroll, toujours visible
+  }
+}
+
+.tree-table-header {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  background: #F1F5F9;
+  border-bottom: 1px solid #E2E8F0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  min-height: 38px;
+  min-width: $tt-min-width;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  user-select: none;
+
+  > div {
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 38px;
+    white-space: nowrap;
+    border-right: 1px solid #E2E8F0;
+
+    &:last-child {
+      border-right: none;
+    }
+  }
+}
+
+.tree-table-body {
+  overflow: visible;        // le défilement est géré par .tree-table-wrap
+  min-width: $tt-min-width;
+}
+
+.tt-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 38px;
+  border-bottom: 1px solid #F1F5F9;
   transition: background 0.12s;
-}
+  width: 100%;
+  min-width: $tt-min-width;
+  line-height: 1;
 
-/* Densité des lignes : c'est ce qui rend le tableau compact comme ailleurs. */
-:host ::ng-deep .ant-table-tbody > tr > td {
-  padding: 0 12px !important;
-}
+  &:hover {
+    background: #EFF6FF;
 
-:host ::ng-deep .ant-table-thead > tr > th {
-  padding: 7px 12px !important;
-}
+    .tt-action-btn {
+      opacity: 1;
+    }
+  }
 
-@media (max-width: 768px) {
-  :host ::ng-deep .ant-table-tbody > tr > td,
-  :host ::ng-deep .ant-table-thead > tr > th {
-    font-size: 11px !important;
-    padding: 7px 8px !important;
+  > div {
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    font-size: 12px;
+    color: #475569;
+    border-right: 1px solid #F1F5F9;
+
+    &:last-child {
+      border-right: none;
+    }
   }
 }
 
-@media (max-width: 576px) {
-  :host ::ng-deep .ant-table-tbody > tr > td,
-  :host ::ng-deep .ant-table-thead > tr > th {
-    font-size: 10px !important;
-    padding: 6px 6px !important;
+/* ── Colonnes ── */
+.ttc-type {
+  width: $col-type;
+  min-width: $col-type;
+}
+
+.ttc-libelle {
+  // Seule colonne extensible : elle absorbe la largeur restante.
+  flex: 1 0 $col-libelle;
+  width: $col-libelle;
+  min-width: $col-libelle;
+}
+
+.ttc-duree {
+  width: $col-duree;
+  min-width: $col-duree;
+}
+
+.ttc-date {
+  width: $col-date;
+  min-width: $col-date;
+  color: #64748B;
+}
+
+.ttc-actions {
+  width: $col-actions;
+  min-width: $col-actions;
+  justify-content: center;
+}
+
+/* ── Aucune troncature : le texte va à la ligne dans toutes les colonnes ── */
+.tt-row > div,
+.tt-row > div * {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tt-name-text {
+  font-size: 12px;
+  color: #374151;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.tt-parent {
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.tt-action-btn {
+  transition: opacity 0.15s;
+  width: 28px !important;
+  height: 28px !important;
+}
+
+/* ── Ascenseur horizontal dessiné ── */
+.tt-scroll-shell {
+  position: relative;
+
+  &.tt-more-right::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.95));
+  }
+}
+
+.tt-hscroll {
+  position: relative;
+  height: 10px;
+  margin: 6px 12px 0;
+  border-radius: 6px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  cursor: pointer;
+  touch-action: none;             // le glissement pilote le tableau, pas la page
+  user-select: none;
+}
+
+.tt-hscroll-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+  background: #94A3B8;
+  transition: background 0.15s;
+}
+
+.tt-hscroll:hover .tt-hscroll-thumb,
+.tt-hscroll:active .tt-hscroll-thumb {
+  background: #64748B;
+}
+
+/* ── Pied : total + pagination ── */
+.tree-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  font-size: 12px;
+  color: #64748B;
+  min-height: 40px;
+
+  strong {
+    color: #0F172A;
+    font-weight: 700;
+  }
+}
+
+.tt-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tt-pager-taille {
+  height: 28px;
+  padding: 0 6px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  color: #475569;
+  cursor: pointer;
+}
+
+.tt-pager-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 6px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
   }
 
-  ::ng-deep .support-ticket-table thead tr th:first-child,
-  ::ng-deep .support-ticket-table tbody tr td:first-child {
-    min-width: unset !important;
-    width: auto !important;
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.tt-pager-page {
+  font-size: 12px;
+  color: #0F172A;
+  font-weight: 600;
+  min-width: 64px;
+  text-align: center;
+}
+
+/* ── Mobile : colonnes resserrées mais lisibles ── */
+@media (max-width: 767px) {
+  $m-type: 130px;
+  $m-libelle: 200px;
+  $m-duree: 90px;
+  $m-date: 100px;
+  $m-actions: 80px;
+  $m-min-width: $m-type + $m-libelle + $m-duree + $m-date + $m-actions;
+
+  .tree-table-header,
+  .tree-table-body,
+  .tt-row {
+    min-width: $m-min-width;
+  }
+
+  .tree-table-header > div,
+  .tt-row > div {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  // Sélecteurs enfants pour repasser devant `.tt-row > div { flex-shrink: 0 }`
+  .tree-table-header > .ttc-libelle,
+  .tt-row > .ttc-libelle {
+    flex: 1 0 $m-libelle;
+    min-width: $m-libelle;
+  }
+
+  .ttc-type  { width: $m-type !important;  min-width: $m-type !important; }
+  .ttc-duree { width: $m-duree !important; min-width: $m-duree !important; }
+  .ttc-date  { width: $m-date !important;  min-width: $m-date !important; }
+
+  .ttc-actions {
+    width: $m-actions;
+    min-width: $m-actions;
+  }
+
+  .tt-name-text {
+    font-size: 11px;
+    line-height: 1.3;
   }
 }
