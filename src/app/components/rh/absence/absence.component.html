@@ -81,129 +81,63 @@
                                 </div>
 
                                 <!-- ══ TABLE ════════════════════════════════════ -->
+                                <!-- Tableau en grille, charte de documents/mes-documents.
+                                     Structure dans `rh/_tableau-grille.scss`. -->
+                                <div class="tt-scroll-shell" [class.tt-more-right]="hScrollMore">
+                                    <div class="tree-table-wrap" #tableWrap (scroll)="syncHScroll()">
 
-                                <div class="overflow-x-auto support-ticket-table custom-scrollbar">
-                                    <nz-table
-                                        #nzTable
-                                        [nzData]="filteredData"
-                                        [nzPageSize]="10"
-                                        [nzShowPagination]="true"
-                                        [nzShowTotal]="totalTemplate"
-                                        nzShowSizeChanger
-                                        nzBordered
-                                        nzSize="small"
-                                        [nzScroll]="filteredData.length > 0 ? { x: '1300px' } : {}"
-                                    >
-                                        <thead>
-                                        <tr>
-                                            <th nzWidth="100px"
-                                                nzColumnKey="lib_agent_absence"
-                                                [nzSortFn]="sortFns.lib_agent_absence"
-                                                [nzSortDirections]="['ascend','descend',null]"
-                                                [nzFilterFn]="filterFns.lib_agent_absence"
-                                                [nzFilters]="filters.lib_agent_absence">
-                                                Agent en absence
-                                            </th>
-                                            <th nzWidth="100px"
-                                                nzColumnKey="lib_agent_remplacant"
-                                                [nzSortFn]="sortFns.lib_agent_remplacant"
-                                                [nzSortDirections]="['ascend','descend',null]"
-                                                [nzFilterFn]="filterFns.lib_agent_remplacant"
-                                                [nzFilters]="filters.lib_agent_remplacant">
-                                                Agent remplaçant
-                                            </th>
-                                            <th nzWidth="90px"
-                                                nzColumnKey="exo"
-                                                [nzSortFn]="sortFns.type_absence"
-                                                [nzSortDirections]="['ascend','descend',null]"
-                                                [nzFilterFn]="filterFns.type_absence"
-                                                [nzFilters]="filters.type_absence">
-                                                Type d'absence
-                                            </th>
-                                            <th nzWidth="130px"
-                                                nzColumnKey="source_fin">
-                                                Motif
-                                            </th>
-                                            <th nzWidth="100px"
-                                                nzColumnKey="source_fin">
-                                                Période
-                                            </th>
-                                            <th nzWidth="80px"
-                                                nzColumnKey="source_fin">
-                                                Nbre de jour restant
-                                            </th>
-                                            <th nzWidth="90px"
-                                                nzColumnKey="statut_absence"
-                                                [nzSortFn]="sortFns.statut_absence"
-                                                [nzSortDirections]="['ascend','descend',null]"
-                                                [nzFilterFn]="filterFns.statut_absence"
-                                                [nzFilters]="filters.statut_absence"
-                                                nzAlign="center">
-                                                Statut
-                                            </th>
-                                            <th nzWidth="50px" nzColumnKey="action" nzAlign="center">
-                                                Actions
-                                            </th>
-                                        </tr>
-                                        </thead>
+                                        <!-- Entête colonnes -->
+                                        <div class="tree-table-header">
+                                            <div class="ttc-agent">Agent en absence</div>
+                                            <div class="ttc-remplacant">Agent remplaçant</div>
+                                            <div class="ttc-type">Type d'absence</div>
+                                            <div class="ttc-motif">Motif</div>
+                                            <div class="ttc-periode">Période</div>
+                                            <div class="ttc-jours">Nbre de jour restant</div>
+                                            <div class="ttc-statut">Statut</div>
+                                            <div class="ttc-actions">Actions</div>
+                                        </div>
 
-                                        <tbody>
-                                        <tr *ngFor="let row of nzTable.data; let i = index"
-                                            class="op-table-row">
+                                        <!-- Lignes -->
+                                        <div class="tree-table-body">
+                                            <div class="tt-row" *ngFor="let row of rowsPage">
 
-                                            <!-- Agent en absence -->
-                                            <td>
-                                                <div class="op-benef-cell">
-                                                    <div class="op-benef-avatar">
-                                                        {{ getInitials(row.lib_agent_absence) }}
+                                                <div class="ttc-agent">
+                                                    <div class="op-benef-cell">
+                                                        <div class="op-benef-avatar">{{ getInitials(row.lib_agent_absence) }}</div>
+                                                        <span class="tt-name-text tt-parent">{{ row.lib_agent_absence || '—' }}</span>
                                                     </div>
-                                                    <span class="cell-text">{{ row.lib_agent_absence }}</span>
                                                 </div>
-                                            </td>
 
-                                            <!-- Agent remplaçant -->
-                                            <td>
-                                                <div class="op-benef-cell">
-                                                    <div class="op-benef-avatar op-benef-avatar--green">
-                                                        {{ getInitials(row.lib_agent_remplacant) }}
+                                                <div class="ttc-remplacant">
+                                                    <div class="op-benef-cell">
+                                                        <div class="op-benef-avatar op-benef-avatar--green">{{ getInitials(row.lib_agent_remplacant) }}</div>
+                                                        <span class="tt-name-text">{{ row.lib_agent_remplacant || '—' }}</span>
                                                     </div>
-                                                    <span class="cell-text">{{ row.lib_agent_remplacant || '—' }}</span>
                                                 </div>
-                                            </td>
 
-                                            <!-- Type d'absence -->
-                                            <td>
-                                                <span class="op-type-badge">{{ row.type_absence  || '—' }}</span>
-                                            </td>
-
-                                            <!-- Motif -->
-                                            <td>
-                                                <span class="cell-text" [title]="row.motif_absence">
-                                                    {{ row.motif_absence || '—' }}
-                                                </span>
-                                            </td>
-
-                                            <!-- Période -->
-                                            <td>
-                                                <div class="op-periode-cell">
-                                                    <span class="cell-text">{{ row.periode }}</span>
+                                                <div class="ttc-type">
+                                                    <span class="op-type-badge">{{ row.type_absence || '—' }}</span>
                                                 </div>
-                                            </td>
 
-                                            <!-- Jours restants -->
-                                            <td nzAlign="center">
-                                                <nz-tag [nzColor]="row.color">{{ row.nbreJourRestant }}</nz-tag>
-                                            </td>
+                                                <div class="ttc-motif">
+                                                    <span class="tt-name-text" [title]="row.motif_absence">{{ row.motif_absence || '—' }}</span>
+                                                </div>
 
-                                            <!-- Statut -->
-                                            <td nzAlign="center">
-                                                <nz-tag [nzColor]="row.statut_absence_color">{{ row.statut_absence_lib }}</nz-tag>
-                                            </td>
+                                                <div class="ttc-periode">
+                                                    <span class="tt-name-text">{{ row.periode || '—' }}</span>
+                                                </div>
 
-                                            <!-- Actions -->
-                                            <td nzAlign="center">
-                                                <div class="op-actions">
-                                                    <button class="btn-round-edit"
+                                                <div class="ttc-jours">
+                                                    <nz-tag [nzColor]="row.color">{{ row.nbreJourRestant }}</nz-tag>
+                                                </div>
+
+                                                <div class="ttc-statut">
+                                                    <nz-tag [nzColor]="row.statut_absence_color">{{ row.statut_absence_lib }}</nz-tag>
+                                                </div>
+
+                                                <div class="ttc-actions">
+                                                    <button class="btn-round-edit tt-action-btn"
                                                             nz-tooltip
                                                             [disabled]="row.isEnable"
                                                             [nzTooltipTitle]="'Modifier l\'absence'"
@@ -212,25 +146,60 @@
                                                         <app-feather-icon class="icon-small" [icon]="'edit-3'"></app-feather-icon>
                                                     </button>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                        <tr *ngIf="!isloading && filteredData?.length === 0">
-                                            <td colspan="8">
-                                                <div class="op-empty-state">
-                                                    <app-feather-icon  class="icon-inbox" [icon]="'inbox'"></app-feather-icon>
-                                                    <span>Aucun donnée trouvé !</span>
-                                                    <small *ngIf="searchValue">
-                                                        Aucun résultat pour « {{ searchValue }} »
-                                                    </small>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        </tbody>
-                                    </nz-table>
+                                            </div>
+
+                                            <!-- Aucune donnée -->
+                                            <div *ngIf="!isloading && !rowsPage.length" class="op-empty-state">
+                                                <app-feather-icon class="icon-inbox" [icon]="'inbox'"></app-feather-icon>
+                                                <span>Aucune donnée trouvée !</span>
+                                                <small *ngIf="searchValue">
+                                                    Aucun résultat pour « {{ searchValue }} »
+                                                </small>
+                                            </div>
+                                        </div>
+
+                                    </div>
                                 </div>
-                                <ng-template #totalTemplate let-total>
-                                    Total : <strong>{{ total }}</strong> enregistrement(s)
-                                </ng-template>
+
+                                <!-- Ascenseur horizontal dessiné -->
+                                <div class="tt-hscroll" *ngIf="hScrollVisible" #hBar
+                                     (pointerdown)="onBarPointerDown($event)">
+                                    <div class="tt-hscroll-thumb"
+                                         [style.width.px]="thumbWidth"
+                                         [style.left.px]="thumbLeft"></div>
+                                </div>
+
+                                <!-- Pied : total + pagination -->
+                                <div class="tree-table-footer">
+                                    <span class="tt-total">
+                                        Total : <strong>{{ total }}</strong> enregistrement(s)
+                                    </span>
+
+                                    <div class="tt-pager" *ngIf="total">
+                                        <select class="tt-pager-taille"
+                                                [ngModel]="pageSize"
+                                                (ngModelChange)="changerTaille($event)"
+                                                title="Lignes par page">
+                                            <option *ngFor="let t of taillesPage" [ngValue]="t">{{ t }} / page</option>
+                                        </select>
+
+                                        <button class="tt-pager-btn" type="button"
+                                                [disabled]="pageIndex <= 1"
+                                                (click)="allerPage(pageIndex - 1)"
+                                                title="Page précédente">
+                                            <i class="fa-solid fa-chevron-left"></i>
+                                        </button>
+
+                                        <span class="tt-pager-page">{{ pageIndex }} / {{ nbPages }}</span>
+
+                                        <button class="tt-pager-btn" type="button"
+                                                [disabled]="pageIndex >= nbPages"
+                                                (click)="allerPage(pageIndex + 1)"
+                                                title="Page suivante">
+                                            <i class="fa-solid fa-chevron-right"></i>
+                                        </button>
+                                    </div>
+                                </div>
 
                             </div>
                         </div>

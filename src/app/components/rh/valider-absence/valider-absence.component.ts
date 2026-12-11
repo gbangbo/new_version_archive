@@ -1,4 +1,4 @@
-import {Component, OnInit} from '@angular/core';
+import {AfterViewInit, Component, ElementRef, HostListener, OnInit, ViewChild} from '@angular/core';
 import {CardComponent} from "../../../shared/components/ui/card/card.component";
 import {CommonModule} from "@angular/common";
 import {FormsModule} from "@angular/forms";
@@ -6,7 +6,6 @@ import {Authorization} from "../../../protect/authorization.service";
 import {HttpService} from "../../../core/http.service";
 import {environment} from "../../../../environments/environment";
 import moment from "moment";
-import {NzTableModule} from "ng-zorro-antd/table";
 import {NzInputModule} from "ng-zorro-antd/input";
 import {NzIconModule} from "ng-zorro-antd/icon";
 import {NzTagModule} from "ng-zorro-antd/tag";
@@ -45,7 +44,6 @@ interface RowData {
     imports: [
         CommonModule,
         CardComponent,
-        NzTableModule,
         NzInputModule,
         NzIconModule,
         NzTagModule,
@@ -57,7 +55,7 @@ interface RowData {
     styleUrl: './valider-absence.component.scss',
     providers: [NzMessageService],
 })
-export class ValiderAbsenceComponent implements OnInit {
+export class ValiderAbsenceComponent implements OnInit, AfterViewInit {
 
     private users: any = [];
     isloading = false;
@@ -67,35 +65,144 @@ export class ValiderAbsenceComponent implements OnInit {
     private dataBenef: RowData[] = [];
 
     // ── Tri ───────────────────────────────────────────────────
-    sortFns = {
-        lib_agent_absence: (a: RowData, b: RowData) =>
-            (a.lib_agent_absence ?? '').localeCompare(b.lib_agent_absence ?? ''),
-        lib_agent_remplacant: (a: RowData, b: RowData) =>
-            (a.lib_agent_remplacant ?? '').localeCompare(b.lib_agent_remplacant ?? ''),
-        type_absence: (a: RowData, b: RowData) =>
-            (a.type_absence ?? '').localeCompare(b.type_absence ?? ''),
-    };
+    // ══ Pagination ══════════════════════════════════════════════════════
+    // Côté client : l'API renvoie la liste entière des types d'absence, qui
+    // tient en mémoire. La présentation reste celle de `mes-documents`, pour
+    // que les deux écrans se manipulent pareil.
+    pageIndex = 1;
+    pageSize = 10;
+    readonly taillesPage = [10, 20, 50, 100];
 
-    // ── Filtres ───────────────────────────────────────────────
-    filters: {
-        lib_agent_absence: { text: string; value: string }[];
-        lib_agent_remplacant: { text: string; value: string }[];
-        type_absence: { text: string; value: string }[];
-    } = {
-        lib_agent_absence: [],
-        lib_agent_remplacant: [],
-        type_absence: [],
-    };
+    /**
+     * Les lignes de la page courante.
+     *
+     * Un CHAMP, jamais un getter : un getter recréerait le tableau à chaque
+     * détection de changement, Angular reconstruirait les lignes et les clics
+     * sur les boutons d'action se perdraient.
+     */
+    rowsPage: RowData[] = [];
 
-    filterFns = {
-        lib_agent_absence: (list: string[], item: RowData) =>
-            list.some(val => (item.lib_agent_absence ?? '').toLowerCase().includes(val.toLowerCase())),
-        lib_agent_remplacant: (list: string[], item: RowData) =>
-            list.some(val => (item.lib_agent_remplacant ?? '').toLowerCase().includes(val.toLowerCase())),
-        type_absence: (list: string[], item: RowData) =>
-            list.some(val => (item.type_absence ?? '').toLowerCase().includes(val.toLowerCase())),
-    };
+    get total(): number {
+        return this.filteredData.length;
+    }
 
+    get nbPages(): number {
+        return Math.max(1, Math.ceil(this.total / Math.max(this.pageSize, 1)));
+    }
+
+    private majPage(): void {
+        const pages = this.nbPages;
+        if (this.pageIndex > pages) {
+            this.pageIndex = pages;
+        }
+        const debut = (this.pageIndex - 1) * this.pageSize;
+        this.rowsPage = this.filteredData.slice(debut, debut + this.pageSize);
+        setTimeout(() => this.syncHScroll());
+    }
+
+    allerPage(page: number): void {
+        const cible = Math.min(Math.max(page || 1, 1), this.nbPages);
+        if (cible === this.pageIndex) {
+            return;
+        }
+        this.pageIndex = cible;
+        this.majPage();
+    }
+
+    changerTaille(taille: number): void {
+        if (!taille || taille === this.pageSize) {
+            return;
+        }
+        this.pageSize = taille;
+        this.pageIndex = 1;
+        this.majPage();
+    }
+
+    // ══ Ascenseur horizontal personnalisé ═══════════════════════════════
+    // La barre native est masquée par la feuille de style : celle-ci reste
+    // visible en permanence, sinon on ne devine pas qu'il reste des colonnes
+    // à droite. Même implémentation que `mes-documents`.
+    @ViewChild('tableWrap') tableWrap?: ElementRef<HTMLDivElement>;
+    @ViewChild('hBar') hBar?: ElementRef<HTMLDivElement>;
+    hScrollVisible = false;
+    hScrollMore = false;
+    thumbWidth = 0;
+    thumbLeft = 0;
+    private dragging = false;
+    private dragStartX = 0;
+    private dragStartScroll = 0;
+
+    ngAfterViewInit(): void {
+        setTimeout(() => this.syncHScroll());
+    }
+
+    @HostListener('window:resize')
+    syncHScroll(): void {
+        const el = this.tableWrap?.nativeElement;
+        if (!el) {
+            return;
+        }
+        const maxScroll = el.scrollWidth - el.clientWidth;
+        this.hScrollVisible = maxScroll > 2;
+        this.hScrollMore = el.scrollLeft < maxScroll - 2;
+
+        const barEl = this.hBar?.nativeElement;
+        if (this.hScrollVisible && !barEl) {
+            // la barre vient d'apparaître : on recalcule une fois qu'elle est rendue
+            setTimeout(() => this.syncHScroll());
+        }
+
+        const track = barEl?.clientWidth || el.clientWidth;
+        this.thumbWidth = Math.max(40, Math.round(track * (el.clientWidth / el.scrollWidth)));
+        const maxX = track - this.thumbWidth;
+        this.thumbLeft = maxScroll > 0 ? Math.round((el.scrollLeft / maxScroll) * maxX) : 0;
+    }
+
+    onBarPointerDown(ev: PointerEvent): void {
+        const el = this.tableWrap?.nativeElement;
+        const bar = this.hBar?.nativeElement;
+        if (!el || !bar) {
+            return;
+        }
+        const maxScroll = el.scrollWidth - el.clientWidth;
+        const rect = bar.getBoundingClientRect();
+        const maxX = rect.width - this.thumbWidth;
+        const pointerX = ev.clientX - rect.left;
+
+        // clic hors du pouce : on saute directement à cette position
+        if (pointerX < this.thumbLeft || pointerX > this.thumbLeft + this.thumbWidth) {
+            const x = Math.min(Math.max(pointerX - this.thumbWidth / 2, 0), maxX);
+            el.scrollLeft = maxX > 0 ? (x / maxX) * maxScroll : 0;
+        }
+
+        this.dragging = true;
+        this.dragStartX = ev.clientX;
+        this.dragStartScroll = el.scrollLeft;
+        ev.preventDefault();
+        this.syncHScroll();
+    }
+
+    @HostListener('document:pointermove', ['$event'])
+    onBarPointerMove(ev: PointerEvent): void {
+        if (!this.dragging) {
+            return;
+        }
+        const el = this.tableWrap?.nativeElement;
+        const bar = this.hBar?.nativeElement;
+        if (!el || !bar) {
+            return;
+        }
+        const maxScroll = el.scrollWidth - el.clientWidth;
+        const maxX = bar.clientWidth - this.thumbWidth;
+        const dx = ev.clientX - this.dragStartX;
+        el.scrollLeft = this.dragStartScroll + (maxX > 0 ? dx * (maxScroll / maxX) : 0);
+    }
+
+    @HostListener('document:pointerup')
+    @HostListener('document:pointercancel')
+    onBarPointerUp(): void {
+        this.dragging = false;
+    }
 
     constructor(
         private autor: Authorization,
@@ -157,23 +264,14 @@ export class ValiderAbsenceComponent implements OnInit {
                         } as RowData;
                     });
 
-                    this.filters = {
-                        lib_agent_absence: this.toFilterList(this.dataBenef, 'lib_agent_absence'),
-                        lib_agent_remplacant: this.toFilterList(this.dataBenef, 'lib_agent_remplacant'),
-                        type_absence: this.toFilterList(this.dataBenef, 'type_absence'),
-                    };
-
                     this.filteredData = [...this.dataBenef];
+                    this.pageIndex = 1;
+                    this.majPage();
                 }
             })
             .catch(() => {
                 this.isloading = false;
             });
-    }
-
-    private toFilterList(data: any[], key: string): { text: string; value: string }[] {
-        return [...new Set(data.filter(e => e?.[key]).map(e => e[key]))]
-            .map(v => ({text: v, value: v}));
     }
 
     onSearch(value: string): void {
@@ -183,6 +281,8 @@ export class ValiderAbsenceComponent implements OnInit {
                 Object.values(row).some(v => String(v).toLowerCase().includes(val))
             )
             : [...this.dataBenef];
+        this.pageIndex = 1;
+        this.majPage();
     }
 
     getInitials(fullName: string): string {

@@ -1,3 +1,5 @@
+@use '../tableau-grille';
+
 // ═══════════════════════════════════════
 // CONTAINER
 // ═══════════════════════════════════════
@@ -41,88 +43,6 @@
       font-size: 13px;
     }
   }
-}
-
-/* ═══════════════════════════════════════
-   HEADERS
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-thead > tr > th {
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  color: #262626 !important;
-  background: #fafafa !important;
-  padding: 10px 12px !important;
-
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-}
-
-/* Layout titre + icônes */
-::ng-deep .ant-table-column-sorters {
-  display: flex !important;
-  align-items: center !important;
-  gap: 4px;
-  min-width: 0 !important;
-}
-
-::ng-deep .ant-table-column-title {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Couleur active tri */
-::ng-deep .ant-table-column-sorter-up.active .anticon,
-::ng-deep .ant-table-column-sorter-down.active .anticon {
-  color: #1677ff !important;
-}
-
-/* Icône filtre */
-::ng-deep .ant-table-filter-trigger {
-  display: inline-flex !important;
-  align-items: center !important;
-  color: #bfbfbf;
-  font-size: 12px !important;
-  padding: 0 2px !important;
-}
-
-::ng-deep .ant-table-filter-trigger.active {
-  color: #1677ff !important;
-}
-
-::ng-deep .ant-table-column-has-sorters {
-  cursor: pointer !important;
-}
-
-::ng-deep .ant-table-column-has-sorters:hover {
-  background: #f0f7ff !important;
-}
-
-::ng-deep .ant-table-column-has-sorters:active {
-  background: #e0edff !important;
-}
-
-/* ═══════════════════════════════════════
-   BODY CELLS
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-tbody > tr > td {
-  font-size: 13px !important;
-  color: #434343;
-  padding: 8px 12px !important;
-  vertical-align: middle;
-}
-
-::ng-deep .ant-table-tbody > tr:nth-child(even) > td {
-  background: #fafafa;
-}
-
-::ng-deep .ant-table-tbody > tr:hover > td {
-  background: #e6f4ff !important;
 }
 
 /* ═══════════════════════════════════════
@@ -194,50 +114,6 @@
   padding: 1px 8px !important;
 }
 
-/* ═══════════════════════════════════════
-   PAGINATION
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-pagination {
-  padding: 12px 16px !important;
-  margin: 0 !important;
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-::ng-deep .ant-pagination-total-text {
-  font-size: 13px;
-  color: #595959;
-}
-
-::ng-deep .ant-pagination-total-text strong {
-  color: #262626;
-  font-weight: 600;
-}
-
-/* ═══════════════════════════════════════
-   SCROLLBAR
-═══════════════════════════════════════ */
-
-::ng-deep .ant-table-body {
-  scrollbar-width: thin;
-  scrollbar-color: #d9d9d9 transparent;
-}
-
-::ng-deep .ant-table-body::-webkit-scrollbar {
-  height: 6px;
-}
-
-::ng-deep .ant-table-body::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 3px;
-}
-
-
-::ng-deep .ant-table-thead span::after {
-  content: none !important;
-}
-
 ::ng-deep table thead tr th span::before {
   content: none !important;
 }
@@ -246,7 +122,6 @@
 
   right: 0px !important;
 }
-
 
 //--------
 
@@ -334,7 +209,6 @@
   }
 }
 
-
 ::ng-deep .result-tag {
   width: 100% !important;
   text-align: center !important;
@@ -347,9 +221,7 @@
   }
 }
 
-
 //---------------------------------------
-
 
 // ══════════════════════════════════════════════════════════
 // LISTE OPs — STYLES
@@ -665,18 +537,6 @@
   }
 }
 
-::ng-deep .ant-empty-normal {
-  display: none;
-}
-
-::ng-deep .ant-table-thead th:nth-child(1),
-::ng-deep .ant-table-tbody td:nth-child(1) {
-  max-width: 45px !important;
-  min-width: 45px !important;
-  width: 45px !important;
-}
-
-
 ::ng-deep .icon-inbox > svg {
   width: 40px !important;
   height: 40px !important;
@@ -684,270 +544,79 @@
 }
 
 
-:host ::ng-deep .ant-table-tbody > tr > td, .ant-table tfoot > tr > td {
-  //:host  ::ng-deep .ant-table-thead > tr > th, .ant-table-tbody > tr > td, .ant-table tfoot > tr > th, .ant-table tfoot > tr > td{
-  padding: 3px 4px !important;
+/* ═══════════════════════════════════════
+   COLONNES DU TABLEAU
+   ──────────────────────────────────────
+   La charte est dans `_tableau-grille.scss`. Ici, seulement ce qui est propre
+   à cet écran : la largeur de chaque colonne, et leur somme.
+   La colonne Actions porte DEUX boutons (valider, rejeter) : elle est plus
+   large que sur les autres écrans.
+═══════════════════════════════════════ */
+
+$col-agent: 200px;
+$col-remplacant: 200px;
+$col-type: 150px;
+$col-motif: 220px;
+$col-periode: 160px;
+$col-duree: 110px;
+$col-actions: 120px;
+
+:host {
+  --tt-min-width: #{$col-agent + $col-remplacant + $col-type + $col-motif
+                    + $col-periode + $col-duree + $col-actions};
 }
 
-:host ::ng-deep .ant-table-thead > tr > th, .ant-table tfoot > tr > th {
-  padding: 7px 4px !important;
+.ttc-agent      { width: $col-agent;      min-width: $col-agent; }
+.ttc-remplacant { width: $col-remplacant; min-width: $col-remplacant; }
+.ttc-type       { width: $col-type;       min-width: $col-type; }
+
+.ttc-motif {
+  // Seule colonne extensible : elle absorbe la largeur restante.
+  flex: 1 0 $col-motif;
+  width: $col-motif;
+  min-width: $col-motif;
 }
 
-::ng-deep .ant-tag {
-  width: 100% !important;
-  text-align: center;
+.ttc-periode { width: $col-periode; min-width: $col-periode; color: #64748B; }
+
+.ttc-duree {
+  width: $col-duree;
+  min-width: $col-duree;
+  justify-content: center;
 }
 
-
-
-
-
-
-//-----------------LOOK TABLE
-
-// ═══════════════════════════════════════
-// TABLE HEADERS
-// ═══════════════════════════════════════
-::ng-deep .ant-table-thead > tr > th {
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  color: #374151 !important;
-  background: #F1F5F9 !important;
-  padding: 10px 12px !important;
-  border-bottom: 1px solid #E2E8F0 !important;
-  border-right: 1px solid #E2E8F0 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+.ttc-actions {
+  width: $col-actions;
+  min-width: $col-actions;
+  justify-content: center;
+  gap: 6px;
 }
 
-::ng-deep .ant-table-column-sorters {
-  display: flex !important;
-  align-items: center !important;
-  gap: 4px;
-  min-width: 0 !important;
-}
+@media (max-width: 767px) {
+  $m-agent: 150px;
+  $m-remplacant: 150px;
+  $m-type: 120px;
+  $m-motif: 180px;
+  $m-periode: 130px;
+  $m-duree: 90px;
+  $m-actions: 110px;
 
-::ng-deep .ant-table-column-title {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-::ng-deep .ant-table-column-has-sorters:hover {
-  background: #E8F0FE !important;
-}
-
-::ng-deep .ant-table-column-sorter-up.active .anticon,
-::ng-deep .ant-table-column-sorter-down.active .anticon {
-  color: hsl(208, 67%, 24%) !important;
-}
-
-::ng-deep .ant-table-filter-trigger {
-  color: #CBD5E1;
-  font-size: 12px !important;
-}
-
-::ng-deep .ant-table-filter-trigger.active {
-  color: hsl(208, 67%, 24%) !important;
-}
-
-// ═══════════════════════════════════════
-// TABLE BODY CELLS
-// ═══════════════════════════════════════
-:host ::ng-deep .ant-table-tbody > tr > td {
-  font-size: 12px !important;
-  color: #374151 !important;
-  padding: 9px 12px !important;
-  vertical-align: middle !important;
-  border-bottom: 1px solid #F1F5F9 !important;
-  border-right: 1px solid #F1F5F9 !important;
-  transition: background 0.12s;
-}
-
-:host ::ng-deep .ant-table-thead > tr > th {
-  padding: 10px 12px !important;
-}
-
-// Lignes alternées
-::ng-deep .ant-table-tbody > tr:nth-child(even) > td {
-  background: #FAFBFC !important;
-}
-
-// Hover ligne
-::ng-deep .ant-table-tbody > tr:hover > td {
-  background: #EFF6FF !important;
-}
-
-// ═══════════════════════════════════════
-// LIGNE EXPAND (sous-tableau niveau 1)
-// ═══════════════════════════════════════
-::ng-deep .ant-table-expanded-row > td {
-  background: #F0F7FF !important;
-  padding: 10px 16px !important;
-  border-bottom: 2px solid #DBEAFE !important;
-}
-
-.tableau-inner {
-  border: 1px solid #DBEAFE;
-  border-radius: 8px;
-  overflow: hidden;
-  //margin: 4px 16px 8px 32px;
-
-  ::ng-deep .ant-table-thead > tr > th {
-    background: hsl(208, 67%, 24%) !important;
-    color: #ffffff !important;
-    font-size: 11px !important;
-    font-weight: 600 !important;
-    padding: 8px 10px !important;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border-right: 1px solid rgba(255,255,255,0.15) !important;
-    border-bottom: none !important;
+  :host {
+    --tt-min-width: #{$m-agent + $m-remplacant + $m-type + $m-motif
+                      + $m-periode + $m-duree + $m-actions};
   }
 
-  ::ng-deep .ant-table-tbody > tr > td {
-    font-size: 12px !important;
-    padding: 7px 10px !important;
-    color: #374151 !important;
-    background: #ffffff !important;
-    border-bottom: 1px solid #F0F7FF !important;
-    border-right: 1px solid #F0F7FF !important;
+  // Sélecteurs enfants pour repasser devant `.tt-row > div { flex-shrink: 0 }`
+  .tree-table-header > .ttc-motif,
+  .tt-row > .ttc-motif {
+    flex: 1 0 $m-motif;
+    min-width: $m-motif;
   }
 
-  ::ng-deep .ant-table-tbody > tr:nth-child(even) > td {
-    background: #F8FBFF !important;
-  }
-
-  ::ng-deep .ant-table-tbody > tr:hover > td {
-    background: #EFF6FF !important;
-  }
-}
-
-// ═══════════════════════════════════════
-// NIVEAU 2 (dataValueSelectPro)
-// ═══════════════════════════════════════
-::ng-deep .ant-table-expanded-row .ant-table-expanded-row > td {
-  background: #FFF7ED !important;
-  padding: 8px 12px !important;
-}
-
-.tableau-inner-2 {
-  border: 1px solid #FED7AA;
-  border-radius: 6px;
-  overflow: hidden;
-  margin: 4px 16px 6px 32px;
-
-  ::ng-deep .ant-table-thead > tr > th {
-    background: #EA580C !important;
-    color: #ffffff !important;
-    font-size: 11px !important;
-    font-weight: 600 !important;
-    padding: 7px 10px !important;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border-right: 1px solid rgba(255,255,255,0.15) !important;
-    border-bottom: none !important;
-  }
-
-  ::ng-deep .ant-table-tbody > tr > td {
-    font-size: 12px !important;
-    padding: 6px 10px !important;
-    background: #ffffff !important;
-    border-bottom: 1px solid #FFF7ED !important;
-  }
-
-  ::ng-deep .ant-table-tbody > tr:nth-child(even) > td {
-    background: #FFF7ED !important;
-  }
-
-  ::ng-deep .ant-table-tbody > tr:hover > td {
-    background: #FFEDD5 !important;
-  }
-}
-
-// ═══════════════════════════════════════
-// SCROLLBAR
-// ═══════════════════════════════════════
-::ng-deep .ant-table-body {
-  scrollbar-width: thin;
-  scrollbar-color: #E2E8F0 transparent;
-
-  &::-webkit-scrollbar { height: 5px; width: 5px; }
-  &::-webkit-scrollbar-thumb {
-    background: #CBD5E1;
-    border-radius: 4px;
-    &:hover { background: #94A3B8; }
-  }
-}
-
-// ═══════════════════════════════════════
-// PAGINATION
-// ═══════════════════════════════════════
-::ng-deep .ant-table-pagination {
-  padding: 10px 20px !important;
-  margin: 0 !important;
-  border-top: 1px solid #E8EDF2;
-  background: #F8FAFC;
-}
-
-::ng-deep .ant-pagination-total-text {
-  font-size: 12px;
-  color: #64748B;
-  strong { color: #0F172A; font-weight: 700; }
-}
-
-::ng-deep .ant-empty-normal { display: none; }
-
-// ═══════════════════════════════════════
-// RESPONSIVE
-// ═══════════════════════════════════════
-@media (max-width: 768px) {
-  :host ::ng-deep .ant-table-tbody > tr > td,
-  ::ng-deep .ant-table-thead > tr > th {
-    font-size: 11px !important;
-    padding: 7px 8px !important;
-  }
-
-  .tableau-inner {
-    margin: 4px 8px 8px 16px;
-
-    ::ng-deep .ant-table-thead > tr > th,
-    ::ng-deep .ant-table-tbody > tr > td {
-      font-size: 11px !important;
-      padding: 6px 8px !important;
-    }
-  }
-}
-
-@media (max-width: 576px) {
-  :host ::ng-deep .ant-table-tbody > tr > td,
-  ::ng-deep .ant-table-thead > tr > th {
-    font-size: 10px !important;
-    padding: 6px 6px !important;
-  }
-
-  //.tableau-inner { margin: 4px 4px 6px 8px; }
-}
-
-
-:host ::ng-deep .ant-table-tbody > tr > td {
-  padding: 0px 12px !important; // ← réduis le padding vertical (5px au lieu de 9px)
-}
-
-:host ::ng-deep .ant-table-thead > tr > th {
-  padding: 7px 12px !important; // ← idem pour le header
-}
-
-
-.tableau-inner {
-  ::ng-deep .support-ticket-table thead tr th:first-child,
-  ::ng-deep .support-ticket-table thead tr td:first-child,
-  ::ng-deep .support-ticket-table tbody tr th:first-child,
-  ::ng-deep .support-ticket-table tbody tr td:first-child {
-    min-width: unset !important;
-    width: auto !important;
-  }
+  .ttc-agent      { width: $m-agent !important;      min-width: $m-agent !important; }
+  .ttc-remplacant { width: $m-remplacant !important; min-width: $m-remplacant !important; }
+  .ttc-type       { width: $m-type !important;       min-width: $m-type !important; }
+  .ttc-periode    { width: $m-periode !important;    min-width: $m-periode !important; }
+  .ttc-duree      { width: $m-duree !important;      min-width: $m-duree !important; }
+  .ttc-actions    { width: $m-actions;               min-width: $m-actions; }
 }
