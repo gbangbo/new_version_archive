@@ -227,6 +227,7 @@ export class OngletComponent implements OnInit, AfterViewInit {
             this.isloading = false;
             if (res.body.status || res.body.success) {
                 this.treeData = this.mapApiToTree(res.body.data);
+                this.indexerFratries();
                 this.dataSource.setData(this.treeData);
                 console.log('this.treeData ===',this.treeData)
                 setTimeout(() => this.syncHScroll());
@@ -320,6 +321,136 @@ export class OngletComponent implements OnInit, AfterViewInit {
             }
         }
         return null;
+    }
+
+    // ══ RÉORDONNANCEMENT RAPIDE ════════════════════════════════════════
+    // Deux flèches par ligne : monter ou descendre d'un cran dans sa fratrie.
+    // L'API n'accepte qu'un menu par appel, le déplacement est donc une suite
+    // d'enregistrements — d'où le verrou le temps de l'opération.
+
+    /** uid de la ligne en cours de déplacement ; vide le reste du temps. */
+    reorderEnCours = '';
+
+    /**
+     * Position de chaque menu dans sa fratrie, calculée une fois par
+     * chargement. Le gabarit interroge deux fois par ligne : refaire le
+     * parcours de l'arbre à chaque détection de changement serait coûteux.
+     */
+    private positions = new Map<string, { premier: boolean; dernier: boolean }>();
+
+    private indexerFratries(liste: MenuTreeNode[] = this.treeData): void {
+        if (liste === this.treeData) this.positions.clear();
+        const ordonnes = [...(liste || [])]
+            .sort((a, b) => (Number(a.rang) || 0) - (Number(b.rang) || 0));
+        ordonnes.forEach((n, i) => {
+            this.positions.set(n.key, {premier: i === 0, dernier: i === ordonnes.length - 1});
+            if (n.children?.length) this.indexerFratries(n.children);
+        });
+    }
+
+    /** Les voisins d'un nœud (enfants du même parent), dans l'ordre affiché. */
+    private fratrieDe(node: MenuFlatNode): MenuTreeNode[] {
+        const parent = this.findParent(this.treeData, node.id);
+        const liste: MenuTreeNode[] = parent ? (parent.children || []) : this.treeData;
+        return [...liste].sort((a, b) => (Number(a.rang) || 0) - (Number(b.rang) || 0));
+    }
+
+    private indexDans(node: MenuFlatNode): { fratrie: MenuTreeNode[]; i: number } {
+        const fratrie = this.fratrieDe(node);
+        return {fratrie, i: fratrie.findIndex(f => f.key === node.key)};
+    }
+
+    /**
+     * Seuls les sous-menus se réordonnent depuis la liste : l'ordre des
+     * rubriques de premier niveau se règle par le champ Rang du popup.
+     */
+    private reordonnable(node: MenuFlatNode): boolean {
+        return node.level > 0;
+    }
+
+    peutMonter(node: MenuFlatNode): boolean {
+        const p = this.positions.get(node.key);
+        return this.reordonnable(node) && !!p && !p.premier;
+    }
+
+    peutDescendre(node: MenuFlatNode): boolean {
+        const p = this.positions.get(node.key);
+        return this.reordonnable(node) && !!p && !p.dernier;
+    }
+
+    /**
+     * Déplace le menu d'un cran parmi ses voisins.
+     *
+     * On renumérote la fratrie en 1..n et on n'envoie que les lignes dont le
+     * rang change : avec une numérotation déjà propre cela fait deux appels,
+     * et cela remet d'aplomb une numérotation trouée (1, 3, 4) au passage.
+     */
+    async deplacer(node: MenuFlatNode, sens: -1 | 1): Promise<void> {
+        if (this.reorderEnCours || !this.reordonnable(node)) return;
+
+        const parent = this.findParent(this.treeData, node.id);
+        const {fratrie, i} = this.indexDans(node);
+        const j = i + sens;
+        if (i < 0 || j < 0 || j >= fratrie.length) return;
+
+        const ordre = [...fratrie];
+        ordre.splice(j, 0, ordre.splice(i, 1)[0]);
+
+        const aEnvoyer = ordre
+            .map((n, idx) => ({noeud: n, rang: idx + 1}))
+            .filter(x => (Number(x.noeud.rang) || 0) !== x.rang);
+
+        if (!aEnvoyer.length) return;
+
+        this.reorderEnCours = node.key;
+        try {
+            for (const x of aEnvoyer) {
+                const ok = await this.enregistrerRang(x.noeud, x.rang, parent?.key || '');
+                if (!ok) throw new Error('refus');
+            }
+        } catch {
+            Swal.fire({
+                title: 'Déplacement incomplet',
+                text: "L'ordre n'a pas pu être enregistré entièrement. La liste est rechargée telle qu'elle est côté serveur.",
+                icon: 'error',
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#EF4444',
+            });
+        } finally {
+            this.reorderEnCours = '';
+            this.showMenu(this.users?.datasociete?.uid || this.users?.uidsociete);
+        }
+    }
+
+    /**
+     * Réenregistre un menu avec un nouveau rang. Le serveur reçoit la fiche
+     * entière : n'envoyer que le rang effacerait le reste.
+     */
+    private enregistrerRang(n: MenuTreeNode, rang: number, parentUid: string): Promise<boolean> {
+        const payload = {
+            action: 2,
+            idmenu: n.key,
+            title: n.title,
+            path: n.path || '',
+            icon: n.icon || '',
+            icontype: n.iconType,
+            parent: parentUid,
+            rang,
+            position: n.position || 0,
+            identity: 0,
+            iTrue: 1,
+            itrue: 1,
+            rupture: 0,
+            actif: n.actif,
+            idsociete: this.users?.datasociete?.uid || this.users?.uidsociete,
+        };
+        return this.httService.postData(
+            `${environment.api_url}auth/:menu`,
+            payload,
+            this.users?.access_token || ''
+        ).toPromise()
+            .then((res: any) => !!(res?.body?.status || res?.body?.success))
+            .catch(() => false);
     }
 
     async deleteMenu(node: MenuFlatNode) {

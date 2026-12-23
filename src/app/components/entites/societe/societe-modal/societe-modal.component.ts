@@ -120,12 +120,12 @@ export class SocieteModalComponent {
         this.isloading = true;
         const payload = {
             ...this.validationForm.value,
-            "action": this.validationForm.value.action || '1',
+            "action": this.validationForm.value.action || 1,
             "double_auth": this.validationForm.value.double_auth ? 1 : 0,
             "parent": this.validationForm.value.parent || '',
             "idsociete": this.users?.datasociete?.uid,
         };
-
+        console.log("payload ===", payload)
         // 1) Les données du formulaire, par la passerelle chiffrée.
         let rPons: any = {};
         try {

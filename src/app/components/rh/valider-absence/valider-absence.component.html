@@ -103,6 +103,16 @@
 
                                                 <div class="ttc-motif">
                                                     <span class="tt-name-text" [title]="row.motif_absence">{{ row.motif_absence || '—' }}</span>
+                                                    <!-- Le motif est coupé à deux lignes : ce bouton ouvre la fiche complète. -->
+                                                    <button *ngIf="row.motifTronque"
+                                                            class="tt-voir-plus"
+                                                            type="button"
+                                                            nz-tooltip
+                                                            nzTooltipTitle="Voir le détail de l'absence"
+                                                            nzTooltipPlacement="top"
+                                                            (click)="ouvrirDetail(row)">
+                                                        <i class="fa-regular fa-eye"></i> Détail
+                                                    </button>
                                                 </div>
 
                                                 <div class="ttc-periode">
@@ -110,21 +120,40 @@
                                                 </div>
 
                                                 <div class="ttc-duree">
-                                                    <nz-tag [nzColor]="row.color">{{ row.nbreJourRestant }}</nz-tag>
+                                                    <!-- Pastille douce plutôt qu'un aplat : la couleur dit
+                                                         l'état de la demande (échue, en cours, sans fin fixée). -->
+                                                    <span class="jr-pill" [ngClass]="'jr-' + row.joursEtat">
+                                                        <span class="jr-point"></span>
+                                                        {{ row.nbreJourRestant }}
+                                                    </span>
                                                 </div>
 
-                                                <!-- Valider / Rejeter -->
+                                                <!-- Détail / Valider / Rejeter -->
                                                 <div class="ttc-actions">
-                                                    <button class="btn-round-edit tt-action-btn"
+                                                    <button class="btn-round-edit btn-round-voir tt-action-btn"
+                                                            type="button"
                                                             nz-tooltip
-                                                            [disabled]="row.isEnable"
-                                                            [nzTooltipTitle]="'Valider l\'absence'"
+                                                            nzTooltipTitle="Voir le détail de l'absence"
+                                                            nzTooltipPlacement="top"
+                                                            (click)="ouvrirDetail(row)">
+                                                        <app-feather-icon class="icon-small" [icon]="'eye'"></app-feather-icon>
+                                                    </button>
+                                                    <!-- Volontairement pas `disabled` : un bouton désactivé
+                                                         n'affiche plus d'infobulle, or c'est elle qui porte
+                                                         l'explication du blocage. -->
+                                                    <button class="btn-round-edit tt-action-btn"
+                                                            type="button"
+                                                            nz-tooltip
+                                                            [class.tt-action-bloquee]="!row.validable"
+                                                            [nzTooltipTitle]="row.raisonBlocage || 'Valider l\'absence'"
                                                             nzTooltipPlacement="top"
                                                             (click)="valider(row)">
-                                                        <app-feather-icon *ngIf="!row._processing" class="icon-small" [icon]="'check'"></app-feather-icon>
+                                                        <app-feather-icon *ngIf="!row._processing" class="icon-small"
+                                                                          [icon]="row.validable ? 'check' : 'lock'"></app-feather-icon>
                                                         <span *ngIf="row._processing" class="btn-spin"></span>
                                                     </button>
                                                     <button class="btn-round-edit tt-action-btn"
+                                                            type="button"
                                                             nz-tooltip
                                                             [disabled]="row._processing"
                                                             [nzTooltipTitle]="'Rejeter l\'absence'"
@@ -164,12 +193,19 @@
                                     </span>
 
                                     <div class="tt-pager" *ngIf="total">
-                                        <select class="tt-pager-taille"
-                                                [ngModel]="pageSize"
-                                                (ngModelChange)="changerTaille($event)"
-                                                title="Lignes par page">
-                                            <option *ngFor="let t of taillesPage" [ngValue]="t">{{ t }} / page</option>
-                                        </select>
+                                        <!-- `nz-select` plutôt que le `<select>` natif : la liste
+                                             déroulante native n'est pas stylable et jurait avec le reste. -->
+                                        <nz-select class="tt-pager-select"
+                                                   [ngModel]="pageSize"
+                                                   (ngModelChange)="changerTaille($event)"
+                                                   nzSize="small"
+                                                   [nzDropdownMatchSelectWidth]="false"
+                                                   nzDropdownClassName="tt-pager-dropdown"
+                                                   title="Lignes par page">
+                                            <nz-option *ngFor="let t of taillesPage"
+                                                       [nzValue]="t"
+                                                       [nzLabel]="t + ' / page'"></nz-option>
+                                        </nz-select>
 
                                         <button class="tt-pager-btn" type="button"
                                                 [disabled]="pageIndex <= 1"
@@ -197,4 +233,8 @@
             </app-card>
         </div>
     </div>
+
+    @if(detailOpen) {
+    <app-absence-detail-modal [dataLigne]="detailLigne" (modalOpen)="fermerDetail()"></app-absence-detail-modal>
+    }
 </div>

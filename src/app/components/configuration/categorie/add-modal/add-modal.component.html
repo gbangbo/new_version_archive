@@ -46,6 +46,22 @@
                     }
                 </div>
 
+                <div class="fi-field">
+                    <label class="form-label" for="position">
+                        Position <span class="txt-danger">*</span>
+                    </label>
+                    <input class="fi-input" id="position" type="number" min="1" step="1"
+                           placeholder="Rang d'affichage dans le plan de classement"
+                           formControlName="position"
+                           [class.fi-input-invalid]="validationForm.controls['position'].touched && validationForm.controls['position'].invalid">
+                    @if (validationForm.controls['position'].touched && validationForm.controls['position'].invalid) {
+                        <small class="fi-error">Veuillez saisir une position (nombre entier à partir de 1).</small>
+                    }
+                    <small class="fi-aide">
+                        Ordre d'apparition parmi les séries de même niveau.
+                    </small>
+                </div>
+
             </div>
 
             <div class="fi-footer">

@@ -45,10 +45,20 @@ export class SignaturePadComponent implements AfterViewInit, OnDestroy {
     enregistrerSpecimen = true;
     erreur = '';
 
+    /** Outil courant du pad. La gomme efface vraiment, elle ne remet pas à zéro. */
+    outil: 'stylo' | 'gomme' = 'stylo';
+    /** Diamètre de la gomme, en pixels CSS. */
+    tailleGomme = 18;
+    readonly taillesGomme = [10, 18, 32];
+    /** Rond de visite qui montre où et sur quelle largeur la gomme mordra. */
+    curseur = {x: 0, y: 0, visible: false};
+
     private ctx: CanvasRenderingContext2D | null = null;
     private dessine = false;
     private vide = true;
     private dernier: { x: number; y: number } | null = null;
+    /** Trait de stylo, pour régler l'épaisseur au même endroit que la gomme. */
+    private readonly epaisseurStylo = 2.4;
 
     ngAfterViewInit(): void {
         // Le spécimen est le cas courant : on l'ouvre en premier s'il existe.
@@ -68,6 +78,7 @@ export class SignaturePadComponent implements AfterViewInit, OnDestroy {
     changerOnglet(valeur: 'tracer' | 'specimen' | 'importer'): void {
         this.onglet = valeur;
         this.erreur = '';
+        this.outil = 'stylo';
         if (valeur === 'tracer') {
             // La toile n'existe dans le DOM que sur cet onglet : il faut la
             // reconfigurer à chaque retour, sinon le contexte pointe sur un
@@ -96,10 +107,65 @@ export class SignaturePadComponent implements AfterViewInit, OnDestroy {
         ctx.scale(ratio, ratio);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = '#0F172A';
         this.ctx = ctx;
+        this.appliquerOutil();
         this.vide = true;
+    }
+
+    // ── Outils ──────────────────────────────────────────────────────
+    choisirOutil(valeur: 'stylo' | 'gomme'): void {
+        this.outil = valeur;
+        this.appliquerOutil();
+    }
+
+    choisirTailleGomme(taille: number): void {
+        this.tailleGomme = taille;
+        this.outil = 'gomme';
+        this.appliquerOutil();
+    }
+
+    /**
+     * Règle le contexte selon l'outil.
+     *
+     * La gomme n'est pas un trait blanc : elle dessine en
+     * `destination-out`, qui **retire** les pixels. C'est ce qui lui permet de
+     * rendre la zone réellement transparente — un trait blanc laisserait une
+     * trace opaque qui viendrait masquer le filet du cartouche une fois la
+     * signature posée sur la page.
+     */
+    private appliquerOutil(): void {
+        if (!this.ctx) return;
+        if (this.outil === 'gomme') {
+            this.ctx.globalCompositeOperation = 'destination-out';
+            this.ctx.lineWidth = this.tailleGomme;
+            this.ctx.strokeStyle = 'rgba(0, 0, 0, 1)';
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+        } else {
+            this.ctx.globalCompositeOperation = 'source-over';
+            this.ctx.lineWidth = this.epaisseurStylo;
+            this.ctx.strokeStyle = '#0F172A';
+            this.ctx.fillStyle = '#0F172A';
+        }
+    }
+
+    /**
+     * La toile est-elle redevenue vide ? Seule la gomme peut le faire, et il
+     * faut le savoir : sinon le bouton Valider resterait actif sur un traçé
+     * entièrement effacé. Un pixel sur quatre suffit à trancher.
+     */
+    private toileVide(): boolean {
+        const toile = this.toileRef?.nativeElement;
+        if (!toile || !this.ctx) return true;
+        try {
+            const px = this.ctx.getImageData(0, 0, toile.width, toile.height).data;
+            for (let i = 3; i < px.length; i += 16) {
+                if (px[i] > 8) return false;
+            }
+            return true;
+        } catch {
+            // Lecture refusée (toile marquée) : on ne bloque pas la validation.
+            return false;
+        }
     }
 
     private point(evenement: PointerEvent): { x: number; y: number } {
@@ -113,30 +179,57 @@ export class SignaturePadComponent implements AfterViewInit, OnDestroy {
         this.toileRef.nativeElement.setPointerCapture(evenement.pointerId);
         this.dessine = true;
         this.dernier = this.point(evenement);
-        // Un simple clic doit laisser un point : utile pour un paraphe.
+        this.appliquerOutil();
+
+        // Un simple clic doit agir : un point au stylo (utile pour un
+        // paraphe), un disque effacé à la gomme.
         this.ctx.beginPath();
-        this.ctx.arc(this.dernier.x, this.dernier.y, 1.2, 0, Math.PI * 2);
-        this.ctx.fillStyle = '#0F172A';
+        this.ctx.arc(
+            this.dernier.x, this.dernier.y,
+            this.outil === 'gomme' ? this.tailleGomme / 2 : 1.2,
+            0, Math.PI * 2
+        );
         this.ctx.fill();
-        this.vide = false;
+
+        if (this.outil === 'stylo') this.vide = false;
     }
 
     tracer(evenement: PointerEvent): void {
+        const position = this.point(evenement);
+
+        // Le rond de la gomme suit le pointeur même sans appui : on voit ce
+        // qu'on va effacer avant d'appuyer.
+        if (this.outil === 'gomme') {
+            this.curseur = {x: position.x, y: position.y, visible: true};
+        }
+
         if (!this.dessine || !this.ctx || !this.dernier) return;
         evenement.preventDefault();
-        const courant = this.point(evenement);
         this.ctx.beginPath();
         this.ctx.moveTo(this.dernier.x, this.dernier.y);
-        this.ctx.lineTo(courant.x, courant.y);
+        this.ctx.lineTo(position.x, position.y);
         this.ctx.stroke();
-        this.dernier = courant;
-        this.vide = false;
+        this.dernier = position;
+        if (this.outil === 'stylo') this.vide = false;
+    }
+
+    surEntree(evenement: PointerEvent): void {
+        if (this.outil !== 'gomme') return;
+        const position = this.point(evenement);
+        this.curseur = {x: position.x, y: position.y, visible: true};
+    }
+
+    surSortie(evenement: PointerEvent): void {
+        this.curseur = {...this.curseur, visible: false};
+        this.terminer(evenement);
     }
 
     terminer(evenement: PointerEvent): void {
         if (!this.dessine) return;
         this.dessine = false;
         this.dernier = null;
+        // Tout vient peut-être d'être gommé : la toile redevient vide.
+        if (this.outil === 'gomme') this.vide = this.toileVide();
         try {
             this.toileRef.nativeElement.releasePointerCapture(evenement.pointerId);
         } catch {
@@ -144,11 +237,16 @@ export class SignaturePadComponent implements AfterViewInit, OnDestroy {
         }
     }
 
+    /** Tout effacer d'un coup — distinct de la gomme, qui travaille au trait. */
     effacer(): void {
         const toile = this.toileRef?.nativeElement;
         if (!toile || !this.ctx) return;
+        const compo = this.ctx.globalCompositeOperation;
+        this.ctx.globalCompositeOperation = 'source-over';
         this.ctx.clearRect(0, 0, toile.width, toile.height);
+        this.ctx.globalCompositeOperation = compo;
         this.vide = true;
+        this.choisirOutil('stylo');
     }
 
     // ── Import d'une image ────────────────────────────────────────────────

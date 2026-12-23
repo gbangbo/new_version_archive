@@ -58,6 +58,8 @@
                                 </span>
 
                                 <span class="cs-badge" *ngIf="s.active">Société active</span>
+                                <span class="cs-badge cs-badge-origine"
+                                      *ngIf="s.origine && !s.active">Mon rattachement</span>
                             </button>
 
                             <div class="cs-vide" *ngIf="!societesFiltrees.length">
@@ -79,10 +81,15 @@
                             </ng-template>
                         </span>
 
-                        <button type="button" class="cs-btn" disabled
+                        <button type="button" class="cs-btn"
+                                [disabled]="!changement || bascule"
                                 nz-tooltip
-                                nzTooltipTitle="La bascule attend son point d'entrée côté serveur">
-                            <i class="fa-solid fa-right-left"></i> Basculer
+                                [nzTooltipTitle]="changement
+                                    ? 'Travailler sur la société sélectionnée'
+                                    : 'Vous travaillez déjà sur cette société'"
+                                (click)="basculer()">
+                            <i class="fa-solid" [ngClass]="bascule ? 'fa-circle-notch fa-spin' : 'fa-right-left'"></i>
+                            {{ bascule ? 'Bascule en cours…' : 'Basculer' }}
                         </button>
                     </div>
                 </div>

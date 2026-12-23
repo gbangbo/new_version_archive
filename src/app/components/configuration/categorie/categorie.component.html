@@ -1,6 +1,16 @@
 <div class="container main-setting">
     <div class="grid grid-cols-12 card-gap">
         <div class="col-span-12">
+
+            <!-- Deux lectures de la meme hierarchie : tableau ou organigramme.
+                 Habillage global `.tab-links.nav-steps` de styles.scss. -->
+            <ul class="tab-links nav-steps">
+                <li class="tab-link" [class.active]="vue === 'liste'"
+                    (click)="changerVue('liste')">Liste</li>
+                <li class="tab-link" [class.active]="vue === 'organigramme'"
+                    (click)="changerVue('organigramme')">Vue complète</li>
+            </ul>
+
             <app-card [border]="true" [padding]="false">
                 <div class="grid grid-cols-12 gap-4 tabs">
                     <div class="col-span-12">
@@ -29,7 +39,7 @@
                                             <div>
                                                 <span class="op-toolbar-label">LISTE DES SERIES</span>
                                                 <span class="op-toolbar-count">
-                                                    {{ treeControl.dataNodes?.length || 0 }} enregistrement(s)
+                                                    {{ totalNoeuds }} enregistrement(s)
                                                 </span>
                                             </div>
                                         </div>
@@ -56,7 +66,7 @@
                                             </button>
                                         </div>
                                         <button class="op-btn op-btn-outline"
-                                                nz-tooltip nzTooltipTitle="Nouvelle société"
+                                                nz-tooltip nzTooltipTitle="Nouvelle serie"
                                                 (click)="openToNew()">
                                             <i data-feather="file" style="width: 15px;"></i>
                                             <span class="btn-label">Nouveau</span>
@@ -65,20 +75,41 @@
                                 </div>
 
                                 <!-- ══ TREE TABLE ════════════════════════════════ -->
-                                <div class="tt-scroll-shell" [class.tt-more-right]="hScrollMore">
+                                <!-- Présentation calquée sur /records-management/plan-de-classement :
+                                     bandeau d'aide, arbre dépliable, colonnes code / position / état. -->
+
+                                <div class="alert txt-primary alert-bg-primary alert-dismissible fade show common-alert"
+                                     role="alert" *ngIf="vue === 'liste' && totalNoeuds">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                         stroke-linejoin="round" class="feather feather-info">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                    </svg>
+                                    <p>
+                                        <strong>Séries :</strong> déroulez à l’aide de la flèche pour voir les
+                                        sous-séries, ou utilisez <strong>+</strong> pour en ajouter une.
+                                    </p>
+                                    <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close"></button>
+                                </div>
+
+                                <div class="tt-scroll-shell" [class.tt-more-right]="hScrollMore" *ngIf="vue === 'liste'">
                                 <div class="tree-table-wrap" #tableWrap (scroll)="syncHScroll()">
 
                                     <!-- Header colonnes -->
                                     <div class="tree-table-header">
                                         <div class="ttc-name">
-                                            Libellé
+                                            Libellé de la série
                                             <span class="tt-sort-icons">
                                             <span class="tt-sort-up">↑</span>
                                             <span class="tt-sort-down">↓</span>
                                         </span>
                                         </div>
-                                        <div class="ttc-logo"></div>
-                                        <div class="ttc-actions">Action</div>
+                                        <div class="ttc-email">Code</div>
+                                        <div class="ttc-phone">Position</div>
+                                        <div class="ttc-statut">État</div>
+                                        <div class="ttc-actions">Actions</div>
                                     </div>
 
 
@@ -106,22 +137,36 @@
                                                         </span>
                                                     </div>
 
-                                                    <div class="ttc-logo"></div>
+                                                    <div class="ttc-email">{{ node.code_categories || '—' }}</div>
+                                                    <div class="ttc-phone">{{ node.position ?? '—' }}</div>
+                                                    <div class="ttc-statut">
+                                                        <nz-tag [nzColor]="node.actif ? '#87d068' : '#94A3B8'">
+                                                            {{ node.actif ? 'Actif' : 'Inactif' }}
+                                                        </nz-tag>
+                                                    </div>
                                                     <div class="ttc-actions">
-<!--                                                        <button class="btn-round-edit tt-action-btn mr-2"-->
-<!--                                                                nz-tooltip nzTooltipTitle="Ajouter une sous-catégorie"-->
-<!--                                                                nzTooltipPlacement="top"-->
-<!--                                                                (click)="openModal(node,'a'); $event.stopPropagation()">-->
-<!--                                                            <app-feather-icon class="icon-small" [icon]="'plus'"></app-feather-icon>-->
-<!--                                                        </button>-->
                                                         <button class="btn-round-edit tt-action-btn mr-2"
-                                                                nz-tooltip nzTooltipTitle="Modifier la sous-catégorie"
+                                                                nz-tooltip nzTooltipTitle="Ajouter une sous-série"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="openModal(node,'a'); $event.stopPropagation()">
+                                                            <app-feather-icon class="icon-small" [icon]="'plus'"></app-feather-icon>
+                                                        </button>
+                                                        <button class="btn-round-edit tt-action-btn mr-2"
+                                                                nz-tooltip nzTooltipTitle="Modifier la série"
                                                                 nzTooltipPlacement="top"
                                                                 (click)="openModal(node,'m'); $event.stopPropagation()">
                                                             <app-feather-icon class="icon-small" [icon]="'edit-3'"></app-feather-icon>
                                                         </button>
+                                                        <button class="btn-round-edit tt-action-btn mr-2"
+                                                                nz-tooltip
+                                                                [nzTooltipTitle]="node.actif ? 'Désactiver la série' : 'Réactiver la série'"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="basculerActif(node); $event.stopPropagation()">
+                                                            <app-feather-icon class="icon-small"
+                                                                              [icon]="node.actif ? 'toggle-right' : 'toggle-left'"></app-feather-icon>
+                                                        </button>
                                                         <button  class="btn-round-edit tt-action-btn"
-                                                                 nz-tooltip nzTooltipTitle="Supprimer la sous-catégorie"
+                                                                 nz-tooltip nzTooltipTitle="Supprimer la série"
                                                                  nzTooltipPlacement="top"
                                                                  (click)="deleteFolder(node); $event.stopPropagation()">
                                                             <i data-feather="trash-2"></i>
@@ -151,22 +196,36 @@
                                                               [innerHTML]="highlightMatch(node.name, searchValue)">
                                                         </span>
                                                     </div>
-                                                    <div class="ttc-logo"></div>
+                                                    <div class="ttc-email">{{ node.code_categories || '—' }}</div>
+                                                    <div class="ttc-phone">{{ node.position ?? '—' }}</div>
+                                                    <div class="ttc-statut">
+                                                        <nz-tag [nzColor]="node.actif ? '#87d068' : '#94A3B8'">
+                                                            {{ node.actif ? 'Actif' : 'Inactif' }}
+                                                        </nz-tag>
+                                                    </div>
                                                     <div class="ttc-actions">
-<!--                                                        <button class="btn-round-edit tt-action-btn mr-2"-->
-<!--                                                                nz-tooltip nzTooltipTitle="Ajouter une sous-catégorie"-->
-<!--                                                                nzTooltipPlacement="top"-->
-<!--                                                                (click)="openModal(node,'a'); $event.stopPropagation()">-->
-<!--                                                            <app-feather-icon class="icon-small" [icon]="'plus'"></app-feather-icon>-->
-<!--                                                        </button>-->
                                                         <button class="btn-round-edit tt-action-btn mr-2"
-                                                                nz-tooltip nzTooltipTitle="Modifier la sous-catégorie"
+                                                                nz-tooltip nzTooltipTitle="Ajouter une sous-série"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="openModal(node,'a'); $event.stopPropagation()">
+                                                            <app-feather-icon class="icon-small" [icon]="'plus'"></app-feather-icon>
+                                                        </button>
+                                                        <button class="btn-round-edit tt-action-btn mr-2"
+                                                                nz-tooltip nzTooltipTitle="Modifier la série"
                                                                 nzTooltipPlacement="top"
                                                                 (click)="openModal(node,'m'); $event.stopPropagation()">
                                                             <app-feather-icon class="icon-small" [icon]="'edit-3'"></app-feather-icon>
                                                         </button>
+                                                        <button class="btn-round-edit tt-action-btn mr-2"
+                                                                nz-tooltip
+                                                                [nzTooltipTitle]="node.actif ? 'Désactiver la série' : 'Réactiver la série'"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="basculerActif(node); $event.stopPropagation()">
+                                                            <app-feather-icon class="icon-small"
+                                                                              [icon]="node.actif ? 'toggle-right' : 'toggle-left'"></app-feather-icon>
+                                                        </button>
                                                         <button  class="btn-round-edit tt-action-btn"
-                                                                 nz-tooltip nzTooltipTitle="Supprimer la sous-catégorie"
+                                                                 nz-tooltip nzTooltipTitle="Supprimer la série"
                                                                  nzTooltipPlacement="top"
                                                                  (click)="deleteFolder(node); $event.stopPropagation()">
                                                             <i data-feather="trash-2"></i>
@@ -188,8 +247,96 @@
                                 </div>
                                 </div>
 
+                                <!-- ══ ORGANIGRAMME ══════════════════════════════
+                                     Même hiérarchie, dessinée de haut en bas.
+                                     Le gabarit `#branche` s'appelle lui-même : c'est le
+                                     seul moyen de rendre une profondeur inconnue. -->
+                                <div class="og-zone" *ngIf="vue === 'organigramme'">
+
+                                    <ng-template #branche let-noeuds>
+                                        <ul class="og-niveau">
+                                            <li *ngFor="let n of noeuds">
+                                                <div class="og-card"
+                                                     [class.og-card-racine]="!n.parentVisuel"
+                                                     [class.og-card-inactive]="!n.actif">
+                                                    <span class="og-code" *ngIf="n.code_categories">{{ n.code_categories }}</span>
+                                                    <span class="og-nom">{{ n.name_categories || n.name }}</span>
+                                                    <span class="og-meta">
+                                                        <span class="og-etat" [class.off]="!n.actif">
+                                                            {{ n.actif ? 'Actif' : 'Inactif' }}
+                                                        </span>
+                                                        <span class="og-enfants" *ngIf="n.children?.length">
+                                                            {{ n.children.length }} sous-série(s)
+                                                        </span>
+                                                    </span>
+
+                                                </div>
+
+                                                <ng-container *ngIf="n.children?.length"
+                                                              [ngTemplateOutlet]="branche"
+                                                              [ngTemplateOutletContext]="{ $implicit: n.children }"></ng-container>
+                                            </li>
+                                        </ul>
+                                    </ng-template>
+
+                                    <!-- Zoom et export, calques sur /user/nomination. -->
+                                    <div class="og-toolbar" *ngIf="racines.length">
+                                        <div class="og-zoom">
+                                            <button type="button" class="og-tool-btn"
+                                                    (click)="zoomOut()" [disabled]="zoomLevel <= ZOOM_MIN"
+                                                    title="Dézoomer">
+                                                <i class="fa-solid fa-magnifying-glass-minus"></i>
+                                            </button>
+                                            <span class="og-zoom-value">{{ (zoomLevel * 100).toFixed(0) }}%</span>
+                                            <button type="button" class="og-tool-btn"
+                                                    (click)="zoomIn()" [disabled]="zoomLevel >= ZOOM_MAX"
+                                                    title="Zoomer">
+                                                <i class="fa-solid fa-magnifying-glass-plus"></i>
+                                            </button>
+                                            <button type="button" class="og-tool-btn"
+                                                    (click)="resetZoom()" title="Revenir au zoom par défaut (70 %)">
+                                                <i class="fa-solid fa-magnifying-glass"></i>
+                                            </button>
+                                        </div>
+
+                                        <button type="button" class="og-download-btn"
+                                                (click)="telechargerVue()" [disabled]="isDownloading"
+                                                title="Télécharger l'organigramme en image PNG">
+                                            <i [class]="isDownloading ? 'fa-solid fa-circle-notch fa-spin' : 'fa-solid fa-download'"></i>
+                                            <span>{{ isDownloading ? 'Export…' : 'Télécharger' }}</span>
+                                        </button>
+                                    </div>
+
+                                    <!-- La societe est le tronc : toutes les series lui sont rattachees. -->
+                                    <div class="og-canvas" *ngIf="racines.length">
+                                      <div class="og-chart" [style.zoom]="zoomLevel" #ogChart>
+                                        <ul class="og-niveau">
+                                            <li>
+                                                <div class="og-card og-card-societe">
+                                                    <span class="og-societe-tag">Société</span>
+                                                    <span class="og-nom">{{ nomSociete }}</span>
+                                                    <span class="og-meta">
+                                                        <span class="og-enfants">
+                                                            {{ totalRacines }} série(s) principale(s)
+                                                        </span>
+                                                    </span>
+                                                </div>
+
+                                                <ng-container [ngTemplateOutlet]="branche"
+                                                              [ngTemplateOutletContext]="{ $implicit: racines }"></ng-container>
+                                            </li>
+                                        </ul>
+                                      </div>
+                                    </div>
+
+                                    <div *ngIf="!isloading && !racines.length" class="op-empty-state">
+                                        <app-feather-icon class="icon-inbox" [icon]="'inbox'"></app-feather-icon>
+                                        <span>Aucune donnée trouvée !</span>
+                                    </div>
+                                </div>
+
                                 <!-- Ascenseur horizontal dessiné (visible en permanence) -->
-                                <div class="tt-hscroll" *ngIf="hScrollVisible" #hBar
+                                <div class="tt-hscroll" *ngIf="vue === 'liste' && hScrollVisible" #hBar
                                      (pointerdown)="onBarPointerDown($event)">
                                     <div class="tt-hscroll-thumb"
                                          [style.width.px]="thumbWidth"
@@ -197,10 +344,43 @@
                                 </div>
 
                                 <!-- Footer : hors de la zone de défilement -->
-                                <div class="tree-table-footer">
-                                <span class="tt-total">
-                                    Total : <strong>{{ treeControl.dataNodes?.length || 0 }}</strong> enregistrement(s)
-                                </span>
+                                <div class="tree-table-footer" *ngIf="vue === 'liste'">
+                                    <span class="tt-total">
+                                        Total : <strong>{{ totalNoeuds }}</strong> enregistrement(s)
+                                        <small *ngIf="totalRacines > pageSize">
+                                            — {{ totalRacines }} série(s) principale(s)
+                                        </small>
+                                    </span>
+
+                                    <div class="tt-pager" *ngIf="totalRacines">
+                                        <nz-select class="tt-pager-select"
+                                                   [ngModel]="pageSize"
+                                                   (ngModelChange)="changerTaille($event)"
+                                                   nzSize="small"
+                                                   [nzDropdownMatchSelectWidth]="false"
+                                                   nzDropdownClassName="tt-pager-dropdown"
+                                                   title="Séries principales par page">
+                                            <nz-option *ngFor="let t of taillesPage"
+                                                       [nzValue]="t"
+                                                       [nzLabel]="t + ' / page'"></nz-option>
+                                        </nz-select>
+
+                                        <button class="tt-pager-btn" type="button"
+                                                [disabled]="pageIndex <= 1"
+                                                (click)="allerPage(pageIndex - 1)"
+                                                title="Page précédente">
+                                            <i class="fa-solid fa-chevron-left"></i>
+                                        </button>
+
+                                        <span class="tt-pager-pos">{{ pageIndex }} / {{ totalPages }}</span>
+
+                                        <button class="tt-pager-btn" type="button"
+                                                [disabled]="pageIndex >= totalPages"
+                                                (click)="allerPage(pageIndex + 1)"
+                                                title="Page suivante">
+                                            <i class="fa-solid fa-chevron-right"></i>
+                                        </button>
+                                    </div>
                                 </div>
 
                             </div>

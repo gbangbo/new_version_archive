@@ -13,6 +13,16 @@ import {
     EmplacementSignature, initialesDe, LigneSignataire, pagesAParapher, parapheurs,
 } from '../../signature-api';
 import {apposerPour, lireDossier} from '../../signature-pdf';
+import {
+    ACTION_AJOUT,
+    PARAPHEURS_PIECE_URL,
+    SIGNATAIRES_PIECE_URL,
+    lignesParapheurs,
+    payloadParapheurs,
+    payloadSignataires,
+    reponseOk,
+    uidPieceDepuisReponse,
+} from '../../signature-serveur';
 
 /** Où le spécimen de l'utilisateur est gardé en attendant l'API dédiée. */
 const CLE_SPECIMEN = 'awp_specimen_signature';
@@ -151,15 +161,45 @@ export class SignerDocumentModalComponent implements OnInit {
         return this.dossier ? pagesAParapher(this.dossier).length : 0;
     }
 
+    /**
+     * Le geste a-t-il déjà été posé ?
+     *
+     * Le **statut** fait foi, pas le tracé : le dossier écrit dans le PDF est
+     * allégé des tracés (ils sont déjà dessinés dans les pages), si bien
+     * qu'en rouvrant le document `trace` est vide alors que la personne a
+     * bel et bien signé. S'y fier ferait reproposer la signature — et le
+     * refus — à quelqu'un qui a déjà signé.
+     */
+    aSigne(ligne: LigneSignataire): boolean {
+        return ligne.statut === 'SIGNE' || !!ligne.trace;
+    }
+
+    aRefuse(ligne: LigneSignataire): boolean {
+        return ligne.statut === 'REFUSE';
+    }
+
     /** Doit encore parapher ? */
     doitParapher(ligne: LigneSignataire): boolean {
         if (!this.dossier?.avecParaphe) return false;
-        return parapheurs(this.dossier).some(s => s.id === ligne.id) && !ligne.traceParaphe;
+        if (this.aSigne(ligne) || this.aRefuse(ligne)) return false;
+        if (ligne.statut === 'PARAPHE' || ligne.traceParaphe) return false;
+        return parapheurs(this.dossier).some(s => s.id === ligne.id);
     }
 
     /** Doit encore signer ? */
     doitSigner(ligne: LigneSignataire): boolean {
-        return ligne.role === 'SIGNATAIRE' && !ligne.trace && ligne.statut !== 'REFUSE';
+        return ligne.role === 'SIGNATAIRE' && !this.aSigne(ligne) && !this.aRefuse(ligne);
+    }
+
+    /**
+     * Le refus n'a de sens que sur un geste encore en attente : une fois
+     * signé, on ne revient pas en arrière depuis cet écran.
+     */
+    get peutRefuser(): boolean {
+        const ligne = this.ligneActive;
+        if (!ligne || this.termine) return false;
+        if (this.aSigne(ligne) || this.aRefuse(ligne)) return false;
+        return this.doitSigner(ligne) || this.doitParapher(ligne);
     }
 
     /** La ligne sur laquelle les boutons d'action portent. */
@@ -187,6 +227,9 @@ export class SignerDocumentModalComponent implements OnInit {
     // ── Gestes ────────────────────────────────────────────────────────────
     ouvrirPad(ligne: LigneSignataire | null, type: 'SIGNATURE' | 'PARAPHE'): void {
         if (!ligne) return;
+        // Dernier verrou : plus rien n'est possible sur une ligne qui a déjà
+        // signé ou refusé, d'où que vienne l'appel.
+        if (this.aSigne(ligne) || this.aRefuse(ligne)) return;
         this.erreur = '';
         this.pad = {ligne, type};
     }
@@ -195,6 +238,10 @@ export class SignerDocumentModalComponent implements OnInit {
     surPlace(emplacement: EmplacementSignature): void {
         const ligne = this.signataires.find(s => s.id === emplacement.signataire);
         if (!ligne) return;
+        // Geste déjà posé : la place ne rouvre rien, dans aucun sens.
+        if (this.aSigne(ligne) || this.aRefuse(ligne)) return;
+        if (emplacement.type === 'PARAPHE' && !this.doitParapher(ligne)) return;
+        if (emplacement.type === 'SIGNATURE' && !this.doitSigner(ligne)) return;
         this.ouvrirPad(ligne, emplacement.type);
     }
 
@@ -263,7 +310,10 @@ export class SignerDocumentModalComponent implements OnInit {
                 ? ligne.nom + ' a paraphé ' + this.nombrePagesParaphees + ' page(s).'
                 : ligne.nom + ' a signé le document.';
 
-            await this.publier(libelle + (this.termine ? ' Circuit de signature terminé.' : ''));
+            const piece = await this.publier(
+                libelle + (this.termine ? ' Circuit de signature terminé.' : '')
+            );
+            await this.enregistrerCircuit(piece);
             this.toast.success(libelle, 'Succès');
             this.signe.emit();
 
@@ -284,7 +334,7 @@ export class SignerDocumentModalComponent implements OnInit {
         }
     }
 
-    private async publier(texte: string): Promise<void> {
+    private async publier(texte: string): Promise<string> {
         const copie = new Uint8Array(this.octets!);
         const form = new FormData();
         form.append('imputation', this.imputation!.uid);
@@ -306,11 +356,61 @@ export class SignerDocumentModalComponent implements OnInit {
         if (!(res?.body?.status || res?.body?.success)) {
             throw new Error(res?.body?.message || "Le document n'a pas pu être publié dans le fil.");
         }
+
+        console.log('imputations/message ==> reponse', res?.body?.data);
+        return uidPieceDepuisReponse(res);
+    }
+
+    /**
+     * Reporte l'état du circuit sur la pièce qui vient d'être publiée.
+     *
+     * Les deux endpoints du back sont rattachés à une PIÈCE, et chaque geste
+     * en crée une nouvelle : l'état complet est donc réenregistré sur la
+     * dernière version, tracés compris. L'échec ne défait pas le geste — il
+     * est déjà incrusté dans le PDF publié — mais il est signalé.
+     */
+    private async enregistrerCircuit(piece: string): Promise<void> {
+        if (!piece || !this.dossier) {
+            console.log('circuit ==> piece_jointe introuvable dans la reponse du message');
+            return;
+        }
+
+        this.dossier.piece = piece;
+        const jeton = this.users?.access_token || '';
+
+        try {
+            const res: any = await this.httService
+                .postData(SIGNATAIRES_PIECE_URL,
+                    payloadSignataires(this.dossier, piece, ACTION_AJOUT), jeton)
+                .toPromise();
+            console.log('imputations/signataire ==> reponse', res?.body);
+            if (!reponseOk(res)) throw new Error(res?.body?.message || 'Refus du serveur.');
+
+            if (lignesParapheurs(this.dossier).length) {
+                const resP: any = await this.httService
+                    .postData(PARAPHEURS_PIECE_URL,
+                        payloadParapheurs(this.dossier, piece, ACTION_AJOUT), jeton)
+                    .toPromise();
+                console.log('imputations/parapheur ==> reponse', resP?.body);
+                if (!reponseOk(resP)) throw new Error(resP?.body?.message || 'Refus du serveur.');
+            }
+
+        } catch (err: any) {
+            console.log('circuit ==> erreur', err);
+            this.toast.warning(
+                "Le geste est publié dans la conversation, mais le circuit n'a pas pu être "
+                + 'mis à jour côté serveur.',
+                'Circuit non enregistré'
+            );
+        }
     }
 
     // ── Refus ─────────────────────────────────────────────────────────────
     async refuser(): Promise<void> {
         const ligne = this.ligneActive;
+        // Garde de sécurité : le lien est masqué une fois le geste posé, mais
+        // la fenêtre peut rester ouverte pendant qu'il l'est.
+        if (!this.peutRefuser) return;
         if (!ligne || !this.motifRefus.trim()) {
             this.erreur = 'Indiquez le motif du refus.';
             return;
@@ -327,9 +427,10 @@ export class SignerDocumentModalComponent implements OnInit {
 
             // Rien n'est incrusté : un refus ne laisse pas de trace sur la
             // page, il se dit dans le fil.
-            await this.publier(
+            const piece = await this.publier(
                 ligne.nom + ' a refusé de signer : ' + ligne.motifRefus
             );
+            await this.enregistrerCircuit(piece);
             this.toast.info('Refus enregistré et signalé dans la conversation.', 'Refus');
             this.refusOuvert = false;
             this.motifRefus = '';

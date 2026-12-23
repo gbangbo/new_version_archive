@@ -140,11 +140,30 @@
                 <label class="mp-label" for="mp-apres">Placer</label>
                 <nz-select class="mp-select" id="mp-apres"
                            [(ngModel)]="apresUid" [ngModelOptions]="{standalone: true}"
+                           (ngModelChange)="majRangDepuisPlacement()"
                            [nzDropdownStyle]="{ 'max-height': '260px' }">
                     <nz-option nzValue="" nzLabel="En première position"></nz-option>
                     <nz-option *ngFor="let f of freres"
                                [nzValue]="f.uid" [nzLabel]="'Après « ' + f.titre + ' »'"></nz-option>
                 </nz-select>
+                <span class="mp-help">Ce choix recalcule le rang ci-dessous.</span>
+            </div>
+
+            <!-- ── Rang : la valeur réellement envoyée ── -->
+            <div class="mp-field">
+                <label class="mp-label" for="mp-rang">Rang</label>
+                <input class="mp-input mp-input-rang" id="mp-rang"
+                       type="number" min="1" step="1" inputmode="numeric"
+                       formControlName="rang" placeholder="1">
+                <span class="mp-help">
+                    Ordre d'affichage parmi les voisins, du plus petit au plus grand.
+                    <ng-container *ngIf="freres.length">Renseigné par le choix « Placer », modifiable à la main.</ng-container>
+                </span>
+                <span class="mp-help mp-help-warn" *ngIf="frereMemeRang as jumeau">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    « {{ jumeau.titre }} » porte déjà le rang {{ jumeau.rang }} :
+                    l'ordre entre les deux ne sera pas garanti.
+                </span>
             </div>
 
             <!-- ── Actif ── -->

@@ -10,9 +10,11 @@ import moment from "moment";
 import {NzInputModule} from "ng-zorro-antd/input";
 import {NzIconModule} from "ng-zorro-antd/icon";
 import {NzTagModule} from "ng-zorro-antd/tag";
+import {NzSelectModule} from "ng-zorro-antd/select";
 import {NzTooltipDirective} from 'ng-zorro-antd/tooltip';
 import {FeatherIconComponent} from "../../../shared/components/ui/feather-icon/feather-icon.component";
 import {AddModalComponent} from "./add-modal/add-modal.component";
+import {DetailModalComponent} from "./detail-modal/detail-modal.component";
 
 
 interface RowData {
@@ -27,7 +29,14 @@ interface RowData {
     statut_absence: string;
     statut_absence_lib: string;
     statut_absence_color: string;
-    isEnable: boolean
+    isEnable: boolean;
+    // Vide quand la ligne est modifiable ; sinon la phrase à montrer dans l'infobulle.
+    raisonBlocage: string;
+    modifiable: boolean;
+    // Vrai quand le motif dépasse les deux lignes affichées : le bouton « Détail » apparaît.
+    motifTronque: boolean;
+    // État du décompte, qui donne sa couleur à la pastille des jours restants.
+    joursEtat: 'inconnu' | 'termine' | 'urgent' | 'normal';
 }
 
 
@@ -39,8 +48,9 @@ interface RowData {
         NzInputModule,
         NzIconModule,
         NzTagModule,
+        NzSelectModule,
         NzTooltipDirective,
-        FormsModule, FeatherIconComponent, AddModalComponent],
+        FormsModule, FeatherIconComponent, AddModalComponent, DetailModalComponent],
     templateUrl: './absence.component.html',
     styleUrl: './absence.component.scss',
 })
@@ -54,6 +64,31 @@ export class AbsenceComponent implements OnInit, AfterViewInit {
 
 
     searchValue = '';
+
+    // Popup de détail (lecture seule), ouvert depuis un motif tronqué.
+    detailOpen: boolean = false;
+    detailLigne: any = {};
+
+    /**
+     * Au-delà de ce nombre de caractères, le motif ne tient plus dans les deux
+     * lignes affichées par la cellule (colonne de 190 px, police 12 px).
+     * C'est une approximation volontaire : mesurer chaque cellule imposerait un
+     * ResizeObserver par ligne pour un bouton qui ne gêne pas s'il apparaît tôt.
+     */
+    private static readonly MOTIF_DEUX_LIGNES = 55;
+
+    /** En deçà de ce nombre de jours restants, la pastille passe en orange. */
+    private static readonly JOURS_URGENCE = 3;
+
+    ouvrirDetail(row: any) {
+        this.detailLigne = row || {};
+        this.detailOpen = true;
+    }
+
+    fermerDetail() {
+        this.detailOpen = false;
+        this.detailLigne = {};
+    }
 
     // ── Statut d'absence (0=En cours, 1=Validé, 2=Terminé, 3=Annulé) ──
     statutMap: { [key: string]: { lib: string; color: string } } = {
@@ -69,6 +104,23 @@ export class AbsenceComponent implements OnInit, AfterViewInit {
 
     getStatutColor(statut: any): string {
         return this.statutMap[String(statut)]?.color ?? 'default';
+    }
+
+    /**
+     * Phrase expliquant pourquoi une absence ne peut plus être modifiée,
+     * chaîne vide si elle le peut encore. Seul le statut « En cours » autorise
+     * la reprise : une demande validée engage le remplaçant et le décompte.
+     */
+    raisonNonModifiable(statut: any, periodeEchue: boolean): string {
+        switch (String(statut)) {
+            case '1':
+                return "Absence validée : elle ne peut plus être modifiée.";
+            case '2':
+                return "Absence terminée : elle ne peut plus être modifiée.";
+            case '3':
+                return "Absence annulée : elle ne peut plus être modifiée.";
+        }
+        return periodeEchue ? "Période échue : l'absence ne peut plus être modifiée." : '';
     }
 
     // ── Données ──────────────────────────────────────────────
@@ -255,24 +307,44 @@ export class AbsenceComponent implements OnInit, AfterViewInit {
                 if (res.body.status) {
 
                     this.dataBenef = res.body.data.map((e: any) => {
+                        // `date_fin` n'est plus obligatoire : sans elle, pas de période
+                        // fermée ni de décompte — `moment(null)` donnerait « Invalid date ».
                         const debut = moment(e?.date_debut);
-                        const fin = moment(e?.date_fin);
+                        const fin = e?.date_fin ? moment(e.date_fin) : null;
+                        const reprise = e?.date_reprise ? moment(e.date_reprise) : null;
 
-                        const nbreJourRestant = fin.diff(debut, 'days') + 1;
+                        const nbreJourRestant = fin ? fin.diff(debut, 'days') + 1 : null;
+                        // Une demande n'est modifiable qu'en cours d'instruction :
+                        // validée, terminée ou annulée, elle est figée.
+                        const raisonBlocage = this.raisonNonModifiable(
+                            e?.statut_absence, nbreJourRestant !== null && nbreJourRestant <= 0);
                         return {
                             ...e,
                             type_absence: e?.datatype_absence?.type_absence,
                             lib_agent_absence: `${e?.data_agent_absence?.datapersonnel?.nom} ${e?.data_agent_absence?.datapersonnel?.prenom || ''}`,
                             lib_agent_remplacant: `${e?.data_remplacant_absence?.datapersonnel?.nom} ${e?.data_remplacant_absence?.datapersonnel?.prenom || ''}`,
-                            date_debut: moment(e?.date_debut).format('DD-MM-YYYY'),
-                            date_fin: moment(e?.date_fin).format('DD-MM-YYYY'),
-                            periode: `${moment(e?.date_debut).format('DD-MM-YYYY')} au ${moment(e?.date_fin).format('DD-MM-YYYY')}`,
-                            nbreJourRestant: `${nbreJourRestant < 0 ? 'Terminé' : nbreJourRestant} jour${nbreJourRestant > 1 ? 's' : ''} restant`,
+                            date_debut: debut.isValid() ? debut.format('DD-MM-YYYY') : '',
+                            date_fin: fin ? fin.format('DD-MM-YYYY') : '',
+                            date_reprise: reprise ? reprise.format('DD-MM-YYYY') : '',
+                            periode: fin
+                                ? `${debut.format('DD-MM-YYYY')} au ${fin.format('DD-MM-YYYY')}`
+                                : `à partir du ${debut.format('DD-MM-YYYY')}`,
+                            // Libellé court : la colonne est étroite, et son en-tête
+                            // (« Jours restants ») dit déjà de quoi il s'agit.
+                            nbreJourRestant: nbreJourRestant === null
+                                ? 'Non fixée'
+                                : `${nbreJourRestant < 0 ? 'Terminé' : nbreJourRestant} jour${nbreJourRestant > 1 ? 's' : ''}`,
                             statut_absence_lib: this.getStatutLib(e?.statut_absence),
                             statut_absence_color: this.getStatutColor(e?.statut_absence),
                             color: 'rgb(169 172 167)',
                             // color: nbreJourRestant <= 0 ? '#f50' : 'rgb(169 172 167)',
-                            isEnable: nbreJourRestant <= 0
+                            isEnable: !!raisonBlocage,
+                            raisonBlocage,
+                            modifiable: !raisonBlocage,
+                            motifTronque: `${e?.motif_absence || ''}`.length > AbsenceComponent.MOTIF_DEUX_LIGNES,
+                            joursEtat: nbreJourRestant === null ? 'inconnu'
+                                : (nbreJourRestant <= 0 ? 'termine'
+                                    : (nbreJourRestant <= AbsenceComponent.JOURS_URGENCE ? 'urgent' : 'normal'))
                         }
                     });
                     this.filteredData = [...this.dataBenef];
@@ -298,7 +370,7 @@ export class AbsenceComponent implements OnInit, AfterViewInit {
             'Type d\'absence': row.type_absence || '',
             'Motif': row.motif_absence || '',
             'Période': row.periode || '',
-            'Nbre de jour restant': row.nbreJourRestant || '',
+            'Jours restants': row.nbreJourRestant || '',
             'Statut': row.statut_absence_lib || '',
         }));
 
@@ -327,6 +399,9 @@ export class AbsenceComponent implements OnInit, AfterViewInit {
     }
 
     openModal(e?: any) {
+        // Garde défensive : le bouton est déjà grisé, mais rien ne doit ouvrir
+        // le formulaire sur une demande figée.
+        if (e?.raisonBlocage) return;
         this.modalOpen = true;
         this.dataLigne = e || {};
     }

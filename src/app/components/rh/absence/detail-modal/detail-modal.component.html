@@ -1,0 +1,89 @@
+<!-- Même coque que le popup de création (charte `rh/_popup-flash.scss`),
+     mais en lecture seule : pas de formulaire, pas de bouton d'enregistrement. -->
+<div class="fi-backdrop">
+    <div class="fi-panel fi-panel-large">
+
+        <div class="fi-header">
+            <div class="fi-header-titles">
+                <span class="fi-title">
+                    <i class="fa-regular fa-rectangle-list"></i>
+                    Détail de l'autorisation d'absence
+                </span>
+            </div>
+            <button class="fi-close" type="button" (click)="closeModal()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="fi-body">
+
+            <!-- Les deux agents concernés, en tête : c'est ce qu'on cherche en premier. -->
+            <div class="dt-agents">
+                <div class="dt-agent">
+                    <div class="dt-agent-avatar">{{ getInitials(dataLigne?.lib_agent_absence) }}</div>
+                    <div class="dt-agent-texte">
+                        <small>Agent en absence</small>
+                        <strong>{{ dataLigne?.lib_agent_absence || '—' }}</strong>
+                    </div>
+                </div>
+                <i class="fa-solid fa-arrow-right dt-agents-fleche"></i>
+                <div class="dt-agent">
+                    <div class="dt-agent-avatar dt-agent-avatar--vert">{{ getInitials(dataLigne?.lib_agent_remplacant) }}</div>
+                    <div class="dt-agent-texte">
+                        <small>Agent remplaçant</small>
+                        <strong>{{ dataLigne?.lib_agent_remplacant || '—' }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dt-grille">
+                <div class="dt-case">
+                    <small>Type d'absence</small>
+                    <strong>{{ dataLigne?.type_absence || '—' }}</strong>
+                </div>
+                <div class="dt-case">
+                    <small>Statut</small>
+                    <nz-tag [nzColor]="dataLigne?.statut_absence_color">{{ dataLigne?.statut_absence_lib || '—' }}</nz-tag>
+                </div>
+                <div class="dt-case">
+                    <small>Date de début</small>
+                    <strong>{{ dataLigne?.date_debut || '—' }}</strong>
+                </div>
+                <div class="dt-case">
+                    <small>Date de fin</small>
+                    <strong>{{ dataLigne?.date_fin || 'Non fixée' }}</strong>
+                </div>
+                <div class="dt-case">
+                    <small>Date de reprise</small>
+                    <strong>{{ dataLigne?.date_reprise || '—' }}</strong>
+                </div>
+                <div class="dt-case">
+                    <small>Année de congé</small>
+                    <strong>{{ dataLigne?.annee_absence || '—' }}</strong>
+                </div>
+                <div class="dt-case">
+                    <small>Durée</small>
+                    <strong>{{ dataLigne?.nbreJourRestant || '—' }}</strong>
+                </div>
+                <div class="dt-case" *ngIf="dataLigne?.raisonBlocage">
+                    <small>Traitement</small>
+                    <strong class="dt-bloquee">
+                        <i class="fa-solid fa-lock"></i> {{ dataLigne?.raisonBlocage }}
+                    </strong>
+                </div>
+            </div>
+
+            <!-- La raison d'être de ce popup : le motif en entier, sans troncature. -->
+            <div class="dt-motif">
+                <small>Motif de l'absence</small>
+                <p>{{ dataLigne?.motif_absence || '—' }}</p>
+            </div>
+
+        </div>
+
+        <div class="fi-footer">
+            <button class="fi-btn fi-btn-confirm" type="button" (click)="closeModal()">Fermer</button>
+        </div>
+
+    </div>
+</div>

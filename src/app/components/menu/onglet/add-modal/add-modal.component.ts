@@ -93,7 +93,18 @@ export class AddModalComponent {
 
     constructor(private autor: Authorization, private httService: HttpService) {
         this.users = this.autor.getInfosUsers();
+
+        // Changer de parent change de voisinage : le placement et le rang
+        // proposés n'ont plus de sens, on les recalcule dans la nouvelle fratrie.
+        this.validationForm.controls.parent.valueChanges.subscribe(() => {
+            if (this.preremplissage) return;
+            this.apresUid = this.dernierFrereUid();
+            this.majRangDepuisPlacement();
+        });
     }
+
+    /** Vrai le temps du pré-remplissage, pour que les abonnements se taisent. */
+    private preremplissage = false;
 
     @HostListener('document:keydown.escape')
     handleEscKey() {
@@ -104,6 +115,7 @@ export class AddModalComponent {
         const val = changes['dataLigne']?.currentValue;
         if (!val) return;
 
+        this.preremplissage = true;
         this.validationForm.reset({icontype: 'link', actif: true});
         this.validationForm.patchValue(val);
         this.errorTexte = '';
@@ -116,7 +128,18 @@ export class AddModalComponent {
             this.validationForm.patchValue({icontype: val.parent ? 'link' : 'sub'});
         }
 
-        this.apresUid = this.dernierFrereUid();
+        if (val.idmenu) {
+            // Modification : on repart du rang enregistré. Le placement affiché
+            // n'est là que pour situer le menu — l'ouvrir et enregistrer sans y
+            // toucher ne doit pas le déplacer en fin de liste.
+            const rang = Number(val.rang);
+            this.validationForm.patchValue({rang: rang > 0 ? `${rang}` : ''});
+            this.apresUid = this.frereAvantRang(rang);
+        } else {
+            this.apresUid = this.dernierFrereUid();
+            this.majRangDepuisPlacement();
+        }
+        this.preremplissage = false;
     }
 
     // ── État du formulaire ───────────────────────────────────────────
@@ -283,6 +306,33 @@ export class AddModalComponent {
         return f.length ? f[f.length - 1].uid : '';
     }
 
+    /** Le dernier voisin situé avant ce rang : le « Placer » qui correspond. */
+    private frereAvantRang(rang: number): string {
+        const avant = this.freres.filter(f => f.rang < rang);
+        return avant.length ? avant[avant.length - 1].uid : '';
+    }
+
+    // ── Rang ─────────────────────────────────────────────────────────
+
+    /**
+     * Le rang effectivement envoyé : celui saisi s'il est utilisable, sinon
+     * celui que déduit le placement choisi.
+     */
+    get rangEffectif(): number {
+        const v = Number(this.validationForm.value.rang);
+        return Number.isFinite(v) && v > 0 ? Math.floor(v) : this.rangCalcule();
+    }
+
+    /** Le choix « Placer » réécrit le rang : les deux champs restent d'accord. */
+    majRangDepuisPlacement(): void {
+        this.validationForm.patchValue({rang: `${this.rangCalcule()}`});
+    }
+
+    /** Le voisin qui porte déjà ce rang, s'il y en a un : simple avertissement. */
+    get frereMemeRang(): Frere | undefined {
+        return this.freres.find(f => f.rang === this.rangEffectif);
+    }
+
     /** L'aperçu : les frères dans l'ordre, avec l'entrée en cours insérée. */
     get apercu(): { titre: string; icone: string; nouveau: boolean }[] {
         const entree = {
@@ -295,8 +345,9 @@ export class AddModalComponent {
             icone: this.porteIcone ? (this.noeud(f.uid)?.icon || '') : '',
             nouveau: false,
         }));
-        const i = this.freres.findIndex(f => f.uid === this.apresUid);
-        const pos = this.apresUid && i >= 0 ? i + 1 : 0;
+        // L'aperçu suit le rang, pas le choix « Placer » : c'est le rang qui
+        // part à l'API, et il peut avoir été corrigé à la main.
+        const pos = this.freres.filter(f => f.rang < this.rangEffectif).length;
         voisins.splice(pos, 0, entree);
         return voisins;
     }
@@ -330,6 +381,17 @@ export class AddModalComponent {
                 : 'Un lien direct doit pointer vers une page.';
             return;
         }
+        // Le rang est saisissable : on refuse ce qui n'est pas un entier positif
+        // plutôt que de laisser partir un 0 ou un « 2a » que l'API rangerait mal.
+        const rangSaisi = `${this.validationForm.value.rang ?? ''}`.trim();
+        if (rangSaisi && !/^\d+$/.test(rangSaisi)) {
+            this.errorTexte = 'Le rang doit être un nombre entier.';
+            return;
+        }
+        if (rangSaisi && Number(rangSaisi) < 1) {
+            this.errorTexte = 'Le rang commence à 1.';
+            return;
+        }
         if (!this.validationForm.valid) return;
 
         this.isloading = true;
@@ -337,7 +399,7 @@ export class AddModalComponent {
             ...this.validationForm.value,
             action: this.validationForm.value.idmenu ? 2 : 1,
             idmenu: this.validationForm.value.idmenu || '',
-            rang: this.rangCalcule(),
+            rang: this.rangEffectif,
             position: this.validationForm.value.position || 0,
             identity: this.validationForm.value.identity || 0,
             itrue: this.validationForm.value.iTrue || 1,

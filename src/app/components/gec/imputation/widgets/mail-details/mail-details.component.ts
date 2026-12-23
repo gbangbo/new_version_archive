@@ -250,29 +250,77 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
    * Pièce du fil sur laquelle proposer la signature.
    *
    * Le circuit démarre à la clôture : c'est donc le dernier PDF déposé dans
-   * la conversation d'un dossier clos qui porte les places à remplir. Le
-   * calcul est fait dans `ngOnChanges`, jamais dans un getter — le gabarit
-   * interroge cette valeur pour chaque carte de chaque message, et une liste
-   * reconstruite à chaque détection de changement rend les boutons
-   * incliquables.
+   * la conversation d'un dossier clos qui porte les places à remplir.
+   *
+   * Getter MÉMORISÉ, et non champ calculé dans `ngOnChanges` : la clôture ne
+   * remplace pas l'objet `imputation`, donc `ngOnChanges` ne se déclenchait
+   * pas et le bouton « Signer » n'apparaissait jamais sur le document qu'on
+   * venait de mettre à la signature. La mémoire garde l'autre piège à
+   * distance : le gabarit interroge cette valeur pour chaque carte de chaque
+   * message, et une valeur recalculée à chaque détection de changement rend
+   * les boutons incliquables.
    */
-  pieceASigner: string = '';
+  private pieceASignerMemo: { cle: string; valeur: ImputationFichier | null } =
+    {cle: '', valeur: null};
 
-  private dernierePdfDuFil(): string {
+  /**
+   * La pièce elle-même, retenue par RÉFÉRENCE et non par identifiant : rien
+   * ne garantit que l'API numérote les pièces jointes, et une comparaison
+   * d'identifiants vides laissait le bouton « Signer » invisible.
+   */
+  get pieceSignable(): ImputationFichier | null {
+    const messages = this.imputation?.messages || [];
+    const dernier = messages[messages.length - 1];
+    // Clé de fraîcheur : la pièce ne peut changer que si le fil change.
+    // Sans cette mémoire, le gabarit refouillerait tout le fil pour chaque
+    // carte de chaque message.
+    const cle = (this.imputation?.uid || '')
+      + '|' + messages.length
+      + '|' + (dernier?.id || '')
+      + '|' + (dernier?.fichiers?.length || 0);
+
+    if (this.pieceASignerMemo.cle !== cle) {
+      this.pieceASignerMemo = {cle, valeur: this.dernierePdfDuFil()};
+      // Repère de mise au point : dit si le bouton « Signer » peut apparaître.
+      console.log('piece a signer ==>', {
+        cloturee: this.conversationCloturee,
+        messages: messages.length,
+        trouvee: this.pieceASignerMemo.valeur?.nom || '(aucune)',
+        pieces: messages.map(m => (m.fichiers || [])
+            .map(f => ({nom: f.nom, ext: f.extension, id: f.id, url: !!f.url}))),
+      });
+    }
+    return this.pieceASignerMemo.valeur;
+  }
+
+  /** Conservé pour le bandeau de clôture, qui n'a besoin que d'un booléen. */
+  get pieceASigner(): string {
+    const piece = this.pieceSignable;
+    return piece ? (piece.id || piece.nom || 'pdf') : '';
+  }
+
+  private dernierePdfDuFil(): ImputationFichier | null {
     const messages = this.imputation?.messages || [];
     for (let i = messages.length - 1; i >= 0; i--) {
-      const pdf = (messages[i].fichiers || [])
-        .filter(f => (f.extension || '').toLowerCase() === 'pdf' && f.url);
-      if (pdf.length) return pdf[pdf.length - 1].id;
+      // Le nom fait foi autant que l'extension calculée : une pièce du
+      // document porte un nom sans extension, et l'extension n'est alors
+      // déduite que de l'URL.
+      const pdf = (messages[i].fichiers || []).filter(f =>
+        (f.extension || '').toLowerCase() === 'pdf'
+        || (f.nom || '').toLowerCase().endsWith('.pdf')
+      );
+      if (pdf.length) return pdf[pdf.length - 1];
     }
-    return '';
+    return null;
   }
 
   /** Vrai pour la seule pièce qui ouvre l'écran de signature. */
   estASigner(piece: ImputationFichier): boolean {
-    return this.conversationCloturee
-      && !!this.pieceASigner
-      && piece?.id === this.pieceASigner;
+    const cible = this.pieceSignable;
+    if (!this.conversationCloturee || !cible || !piece) return false;
+    // Référence d'abord : c'est le seul critère toujours fiable. L'identifiant
+    // ne sert que si le fil a été reconstruit entre-temps.
+    return piece === cible || (!!piece.id && piece.id === cible.id);
   }
 
   ouvrirSignature(piece: ImputationFichier, evenement: Event): void {
@@ -288,13 +336,6 @@ export class MailDetailsComponent implements AfterViewInit, OnChanges, OnDestroy
     // ARRIVE / DEPART dépend aussi de `moi`, qui peut arriver après coup.
     if (evolution || changements['moi']) {
       this.etiquettes = construireEtiquettes(this.imputation, this.moi);
-    }
-
-    // Identifiant de la pièce sur laquelle proposer la signature, recalculé
-    // à chaque évolution du fil plutôt que lu par un getter : le gabarit
-    // interroge cette valeur pour chaque carte de chaque message.
-    if (evolution) {
-      this.pieceASigner = this.dernierePdfDuFil();
     }
 
     // Autre conversation : les éditions suivies ne la concernent plus.

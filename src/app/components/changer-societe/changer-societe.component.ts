@@ -8,6 +8,7 @@ import {FeatherIconComponent} from '../../shared/components/ui/feather-icon/feat
 import {Authorization} from '../../protect/authorization.service';
 import {HttpService} from '../../core/http.service';
 import {environment} from '../../../environments/environment';
+import {cryptSession, decode64} from '../../config/config';
 
 interface SocieteItem {
     uid: string;
@@ -17,6 +18,10 @@ interface SocieteItem {
     logo: string;
     /** Celle sur laquelle la session travaille en ce moment. */
     active: boolean;
+    /** Celle où le compte est créé : on y revient toujours. */
+    origine?: boolean;
+    /** Fiche telle que le serveur la rend : c'est elle qui ira en session. */
+    brut?: any;
 }
 
 /**
@@ -50,6 +55,8 @@ export class ChangerSocieteComponent implements OnInit {
     private users: any = {};
 
     isloading = false;
+    /** Bascule en cours : le rechargement suit, on ne la rejoue pas. */
+    bascule = false;
     erreur = '';
 
     societes: SocieteItem[] = [];
@@ -73,6 +80,18 @@ export class ChangerSocieteComponent implements OnInit {
         return this.users?.datasociete?.uid || this.users?.uidsociete || '';
     }
 
+    /**
+     * Société de rattachement du compte.
+     *
+     * À la première bascule, la société de la session est recopiée dans
+     * `datasociete_origine` : `datasociete` devient la société de travail,
+     * et l'on garde la trace de celle où le compte, son rôle et sa fiche
+     * agent existent vraiment.
+     */
+    private get uidOrigine(): string {
+        return this.users?.datasociete_origine?.uid || '';
+    }
+
     private get iduser(): string {
         return this.users?.datausers?.uid || this.users?.uid || '';
     }
@@ -94,12 +113,20 @@ export class ChangerSocieteComponent implements OnInit {
             const accordees = await this.lireMesAcces(toutes);
 
             // La société de la session en premier : c'est le point de départ.
+            // Celle d'origine — où le compte est créé — reste toujours de la
+            // partie, même après une bascule : sans elle on ne pourrait plus
+            // revenir chez soi.
             const retenues = new Set<string>(accordees);
             if (this.idsociete) retenues.add(this.idsociete);
+            if (this.uidOrigine) retenues.add(this.uidOrigine);
 
             this.societes = toutes
                 .filter(s => retenues.has(s.uid))
-                .map(s => ({...s, active: s.uid === this.idsociete}))
+                .map(s => ({
+                    ...s,
+                    active: s.uid === this.idsociete,
+                    origine: !!this.uidOrigine && s.uid === this.uidOrigine,
+                }))
                 .sort((a, b) => Number(b.active) - Number(a.active)
                     || a.raison.localeCompare(b.raison));
 
@@ -142,6 +169,7 @@ export class ChangerSocieteComponent implements OnInit {
                             localisation: e?.localisation || '',
                             logo: e?.logo || '',
                             active: false,
+                            brut: e,
                         });
                     }
                     if (e?.children?.length) parcourir(e.children);
@@ -214,6 +242,68 @@ export class ChangerSocieteComponent implements OnInit {
         const mots = (nom || '').trim().split(/\s+/).filter(Boolean);
         if (!mots.length) return '?';
         return (mots[0][0] + (mots[1]?.[0] || '')).toUpperCase();
+    }
+
+    // ── Bascule ──────────────────────────────────────────
+
+    /**
+     * Change la société **de travail**, rien d'autre.
+     *
+     * Les comptes ne sont pas recréés dans chaque société : on leur ouvre
+     * l'accès aux données d'une autre. Le rôle, le menu, la fiche agent et les
+     * jetons restent donc **inchangés** ; seule la société qui part dans les
+     * requêtes et s'affiche à l'écran est remplacée :
+     *   • `datasociete` — raison sociale, code, logo, localisation ;
+     *   • `uidsociete` et `idsociete` — ce que les endpoints reçoivent.
+     *
+     * La session est réécrite en entier (le blob est chiffré d'un bloc), puis
+     * l'application est **rechargée** : chaque écran garde en mémoire les
+     * listes de la société précédente, et un rechargement les reprend toutes
+     * d'un coup plutôt que de laisser traîner des données d'ailleurs.
+     */
+    basculer(): void {
+        if (!this.changement || this.bascule) return;
+
+        const cible = this.societes.find(s => s.uid === this.choisie);
+        if (!cible) return;
+
+        this.bascule = true;
+        this.erreur = '';
+
+        try {
+            const session = {...this.users};
+
+            // Mémorisée une seule fois, à la première bascule.
+            if (!session.datasociete_origine) {
+                session.datasociete_origine = session.datasociete;
+            }
+
+            // La fiche brute du serveur si on l'a, sinon ce que la liste porte.
+            const fiche = cible.brut && cible.brut.uid ? {...cible.brut} : {
+                uid: cible.uid,
+                code_societe: cible.code,
+                raison_sociale: cible.raison,
+                localisation: cible.localisation,
+                logo: cible.logo,
+            };
+
+            session.datasociete = fiche;
+            session.uidsociete = cible.uid;
+            if (fiche.id !== undefined && fiche.id !== null) session.idsociete = fiche.id;
+
+            sessionStorage.setItem(
+                environment.CONFIG.APP_TOKEN_NAME,
+                cryptSession(JSON.stringify(session), decode64(environment.CONFIG.APP_PASS))
+            );
+
+            // Rechargement franc : sidebar, logo, favicon et tous les écrans
+            // repartent de la nouvelle société.
+            window.location.href = '/accueil';
+
+        } catch {
+            this.bascule = false;
+            this.erreur = "La bascule n'a pas pu être enregistrée.";
+        }
     }
 
     /** Un logo S3 périmé renvoie 404 : on retombe sur les initiales. */

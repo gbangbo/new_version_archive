@@ -27,8 +27,12 @@ export const environment = {
     /**
      * EKDS
      */
+    // api_url: 'http://192.168.1.65/parseur-awp/:',
+    // URL_API: 'http://192.168.1.65/',
+
     // api_url: 'http://192.168.1.65:3500/parseur-awp/:',
     // URL_API: 'http://192.168.1.65/',
+
 
     CONFIG: {
         APP_NAME: 'ARCHIVE WEB PRO',

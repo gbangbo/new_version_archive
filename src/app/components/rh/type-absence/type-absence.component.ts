@@ -9,6 +9,7 @@ import moment from "moment";
 import {NzInputModule} from "ng-zorro-antd/input";
 import {NzIconModule} from "ng-zorro-antd/icon";
 import {NzTagModule} from "ng-zorro-antd/tag";
+import {NzSelectModule} from "ng-zorro-antd/select";
 import {NzTooltipDirective} from 'ng-zorro-antd/tooltip';
 import {FeatherIconComponent} from "../../../shared/components/ui/feather-icon/feather-icon.component";
 import {AddMaodalComponent} from "./add-maodal/add-maodal.component";
@@ -30,6 +31,7 @@ interface RowData {
         NzInputModule,
         NzIconModule,
         NzTagModule,
+        NzSelectModule,
         NzTooltipDirective,
         FormsModule, FeatherIconComponent, AddMaodalComponent],
     templateUrl: './type-absence.component.html',

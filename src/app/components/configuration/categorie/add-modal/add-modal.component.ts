@@ -22,6 +22,9 @@ export class AddModalComponent {
         code_categories: new FormControl('', Validators.required),
         idcategories: new FormControl('',),
         actif: new FormControl(true,),
+        // Ordre d'affichage dans le plan de classement. Etait envoye en dur a 1,
+        // donc toutes les series arrivaient au meme rang.
+        position: new FormControl<any>(1, [Validators.required, Validators.min(1)]),
         parent: new FormControl('',)
 
     })
@@ -52,7 +55,8 @@ export class AddModalComponent {
                 name_categories: data.sens == 'a' ? '' : data?.name_categories,
                 code_categories: data.sens == 'a' ? '' : data?.code_categories,
                 idcategories: data.sens == 'a' ? '' : data?.idcategories,
-                actif: data?.actif || true,
+                actif: data?.actif ?? true,
+                position: data.sens == 'a' ? 1 : (data?.position ?? 1),
                 parent: data?.parent,
             });
             console.log("this.validationForm ===", this.validationForm.value)
@@ -76,7 +80,7 @@ export class AddModalComponent {
             "action": this.validationForm.value.idcategories ? 2 : 1,
             "parent": this.validationForm.value.parent || '',
             "idsociete": "",
-            position: 1
+            "position": Number(this.validationForm.value.position) || 1
         }
         console.log("payload ====", payload)
         this.httService.postData(`${environment.api_url}api/:save-categorie-plan-classement`, payload, this.users?.access_token || '')

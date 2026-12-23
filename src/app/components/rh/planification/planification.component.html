@@ -1,0 +1,393 @@
+<div class="container main-setting">
+    <div class="grid grid-cols-12 card-gap">
+        <div class="col-span-12">
+            <app-card [border]="true" [padding]="false">
+
+                <div class="grid grid-cols-12 gap-4 tabs">
+                    <div class="col-span-12">
+                        <div class="relative">
+
+                            <!-- ══ OVERLAY SPINNER ══════════════════════════════ -->
+                            <div *ngIf="isloading"
+                                 class="absolute inset-0 flex justify-center items-center z-10 rounded-lg"
+                                 style="background: rgba(248,250,252,0.85); backdrop-filter: blur(2px);">
+                                <div class="text-center">
+                                    <div class="op-spinner"></div>
+                                    <p class="mt-3" style="color:#64748b; font-size:13px; font-weight:600;">
+                                        Chargement des données...
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="table-container" [class.op-loading]="isloading">
+                                <!-- ══ TOOLBAR ══════════════════════════════════ -->
+                                <div class="op-toolbar">
+                                    <!-- Titre + compteur -->
+                                    <div class="op-toolbar-left">
+                                        <div class="op-toolbar-title">
+                                            <div class="op-toolbar-icon">
+                                                <i class="far fa-calendar-check"></i>
+                                            </div>
+                                            <div>
+                                                <span class="op-toolbar-label">PLANIFICATION DES ABSENCES</span>
+                                                <span class="op-toolbar-count">
+                                                    {{ filteredData.length || 0 }} planification(s) en {{ annee }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="op-toolbar-right">
+                                        <!-- Bascule calendrier / liste -->
+                                        <div class="cal-vues" role="tablist">
+                                            <button type="button" class="cal-vue" role="tab"
+                                                    [class.is-active]="vue === 'calendrier'"
+                                                    [attr.aria-selected]="vue === 'calendrier'"
+                                                    (click)="changerVue('calendrier')">
+                                                <i class="fa-regular fa-calendar"></i>
+                                                <span class="btn-label">Calendrier</span>
+                                            </button>
+                                            <button type="button" class="cal-vue" role="tab"
+                                                    [class.is-active]="vue === 'liste'"
+                                                    [attr.aria-selected]="vue === 'liste'"
+                                                    (click)="changerVue('liste')">
+                                                <i class="fa-solid fa-list"></i>
+                                                <span class="btn-label">Liste</span>
+                                            </button>
+                                        </div>
+
+                                        <div class="op-search-wrap">
+                                            <svg class="op-search-icon" viewBox="0 0 24 24" fill="none"
+                                                 stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                                <circle cx="11" cy="11" r="8"/>
+                                                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                            </svg>
+                                            <input class="op-search-input"
+                                                   placeholder="Rechercher..."
+                                                   [(ngModel)]="searchValue"
+                                                   (ngModelChange)="onSearch($event)"/>
+                                            <button *ngIf="searchValue"
+                                                    class="op-search-clear"
+                                                    (click)="searchValue=''; onSearch('')">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                     stroke-width="2.5" stroke-linecap="round" width="12" height="12">
+                                                    <line x1="18" y1="6" x2="6" y2="18"/>
+                                                    <line x1="6" y1="6" x2="18" y2="18"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+
+                                        <button class="op-btn op-btn-outline"
+                                                nz-tooltip nzTooltipTitle="Nouvelle planification"
+                                                (click)="openModal()">
+                                            <i data-feather="edit-2" style="width: 15px;"></i>
+                                            <span class="btn-label">Nouveau</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- ══════════════════════════════════════════════
+                                     VUE CALENDRIER
+                                     Une ligne par agent, une colonne par jour du
+                                     mois étendu aux semaines entières.
+                                ══════════════════════════════════════════════ -->
+                                <ng-container *ngIf="vue === 'calendrier'">
+
+                                    <!-- Navigation dans les mois -->
+                                    <div class="cal-nav">
+                                        <button class="cal-nav-btn cal-nav-today" type="button"
+                                                (click)="aujourdhui()">Aujourd'hui</button>
+                                        <button class="cal-nav-btn" type="button"
+                                                nz-tooltip nzTooltipTitle="Mois précédent"
+                                                (click)="moisPrecedent()">
+                                            <i class="fa-solid fa-chevron-left"></i>
+                                        </button>
+                                        <span class="cal-nav-mois">{{ libelleMois }}</span>
+                                        <button class="cal-nav-btn" type="button"
+                                                nz-tooltip nzTooltipTitle="Mois suivant"
+                                                (click)="moisSuivant()">
+                                            <i class="fa-solid fa-chevron-right"></i>
+                                        </button>
+
+                                        <!-- Légende : une teinte par type d'absence rencontré -->
+                                        <div class="cal-legende" *ngIf="legende.length">
+                                            <span class="cal-legende-item" *ngFor="let l of legende">
+                                                <span class="cal-legende-pastille"
+                                                      [style.background]="l.couleur.fond"
+                                                      [style.color]="l.couleur.texte"
+                                                      [style.border-color]="l.couleur.bord">
+                                                    <i class="fa-solid" [ngClass]="l.couleur.icone"></i>
+                                                </span>
+                                                {{ l.libelle || 'Absence' }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="cal-shell">
+                                        <div class="cal-wrap">
+                                            <div class="cal-grid" [style.gridTemplateColumns]="gridCols">
+
+                                                <!-- Ligne 1 : les semaines -->
+                                                <div class="cal-corner cal-corner-sem"></div>
+                                                <div class="cal-sem" *ngFor="let s of semaines"
+                                                     [style.gridColumn]="'span ' + s.nb">
+                                                    <small class="cal-sem-mois" *ngIf="s.mois">{{ s.mois }}</small>
+                                                    Sem. {{ s.num }}
+                                                </div>
+
+                                                <!-- Ligne 2 : recherche d'agent, puis les jours de la semaine -->
+                                                <div class="cal-corner cal-corner-nom">
+                                                    <div class="cal-filtre">
+                                                        <i class="fa-solid fa-magnifying-glass cal-filtre-icone"></i>
+                                                        <input class="cal-filtre-input"
+                                                               type="text"
+                                                               placeholder="Rechercher un agent…"
+                                                               [ngModel]="rechercheAgent"
+                                                               (ngModelChange)="filtrerAgents($event)"
+                                                               aria-label="Rechercher un agent"/>
+                                                        <button class="cal-filtre-clear" type="button"
+                                                                *ngIf="rechercheAgent"
+                                                                (click)="filtrerAgents('')"
+                                                                title="Effacer">
+                                                            <i class="fa-solid fa-xmark"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="cal-jour-head" *ngFor="let j of jours"
+                                                     [class.is-weekend]="j.weekend"
+                                                     [class.is-hors]="j.horsMois"
+                                                     [class.is-today]="j.aujourdhui">
+                                                    {{ j.dow }}
+                                                </div>
+
+                                                <!-- Une ligne par agent -->
+                                                <ng-container *ngFor="let l of lignes">
+                                                    <div class="cal-nom">
+                                                        <div class="op-benef-avatar">{{ getInitials(l.nom) }}</div>
+                                                        <span class="cal-nom-texte" [title]="l.nom">{{ l.nom }}</span>
+                                                        <span class="cal-nom-badge"
+                                                              nz-tooltip
+                                                              [nzTooltipTitle]="l.joursMois + ' jour(s) planifié(s) ce mois-ci'">
+                                                            {{ l.joursMois }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="cal-case" *ngFor="let c of l.cases"
+                                                         [class.is-weekend]="c.weekend"
+                                                         [class.is-hors]="c.horsMois"
+                                                         [class.is-today]="c.aujourdhui"
+                                                         (click)="clicCase(l, c)">
+                                                        <span class="cal-pastille" *ngIf="c.plan; else numJour"
+                                                              nz-tooltip
+                                                              [nzTooltipTitle]="infobulle(c)"
+                                                              nzTooltipPlacement="top"
+                                                              [class.deb]="c.debutSegment"
+                                                              [class.fin]="c.finSegment"
+                                                              [class.is-consommee]="c.debutSegment && consommee(c.plan!)"
+                                                              [style.background]="c.couleur?.fond"
+                                                              [style.color]="c.couleur?.texte"
+                                                              [style.border-color]="c.couleur?.bord">
+                                                            <i class="fa-solid" [ngClass]="c.couleur?.icone || ''"></i>
+                                                        </span>
+                                                        <ng-template #numJour>
+                                                            <span class="cal-num">{{ c.num }}</span>
+                                                        </ng-template>
+                                                    </div>
+                                                </ng-container>
+                                            </div>
+                                        </div>
+
+                                        <!-- Aucune planification sur l'année chargée -->
+                                        <div *ngIf="!isloading && !lignes.length" class="op-empty-state">
+                                            <app-feather-icon class="icon-inbox" [icon]="'calendar'"></app-feather-icon>
+                                            <span>Aucune planification en {{ annee }}</span>
+                                            <small>Cliquez sur « Nouveau » pour en créer une.</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="cal-aide" *ngIf="lignes.length">
+                                        <i class="fa-regular fa-circle-question"></i>
+                                        Cliquez une case colorée pour modifier la planification, une case vide pour en créer une ce jour-là.
+                                        Le report dans les absences se fait depuis la vue <strong>Liste</strong>.
+                                    </div>
+                                </ng-container>
+
+                                <!-- ══════════════════════════════════════════════
+                                     VUE LISTE
+                                     Tableau en grille, charte de documents/mes-documents.
+                                     Structure dans `rh/_tableau-grille.scss`.
+                                ══════════════════════════════════════════════ -->
+                                <ng-container *ngIf="vue === 'liste'">
+                                    <div class="tt-scroll-shell" [class.tt-more-right]="hScrollMore">
+                                        <div class="tree-table-wrap" #tableWrap (scroll)="syncHScroll()">
+
+                                            <!-- Entête colonnes -->
+                                            <div class="tree-table-header">
+                                                <div class="ttc-agent">Agent en absence</div>
+                                                <div class="ttc-remplacant">Agent remplaçant</div>
+                                                <div class="ttc-type">Type d'absence</div>
+                                                <div class="ttc-periode">Période prévue</div>
+                                                <div class="ttc-duree">Durée</div>
+                                                <div class="ttc-annee">Année</div>
+                                                <div class="ttc-statut">Statut</div>
+                                                <div class="ttc-actions">Actions</div>
+                                            </div>
+
+                                            <!-- Lignes -->
+                                            <div class="tree-table-body">
+                                                <div class="tt-row" *ngFor="let row of rowsPage">
+
+                                                    <div class="ttc-agent">
+                                                        <div class="op-benef-cell">
+                                                            <div class="op-benef-avatar">{{ getInitials(row.lib_agent_absence) }}</div>
+                                                            <span class="tt-name-text tt-parent">{{ row.lib_agent_absence || '—' }}</span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="ttc-remplacant">
+                                                        <div class="op-benef-cell">
+                                                            <div class="op-benef-avatar op-benef-avatar--green">{{ getInitials(row.lib_agent_remplacant) }}</div>
+                                                            <span class="tt-name-text">{{ row.lib_agent_remplacant || '—' }}</span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="ttc-type">
+                                                        <span class="op-type-badge">{{ row.type_absence || '—' }}</span>
+                                                    </div>
+
+                                                    <div class="ttc-periode">
+                                                        <span class="tt-name-text">{{ row.periode || '—' }}</span>
+                                                    </div>
+
+                                                    <div class="ttc-duree">
+                                                        <span class="jr-pill" [ngClass]="'jr-' + row.joursEtat">
+                                                            <span class="jr-point"></span>
+                                                            {{ row.duree }}
+                                                        </span>
+                                                    </div>
+
+                                                    <div class="ttc-annee">{{ row.absence_year_at || '—' }}</div>
+
+                                                    <div class="ttc-statut">
+                                                        <span class="st-pill" [class.st-ok]="consommee(row)">
+                                                            <span class="st-point"></span>
+                                                            {{ row.statut_lib }}
+                                                        </span>
+                                                    </div>
+
+                                                    <div class="ttc-actions">
+                                                        <!-- Report dans les absences : une seule fois,
+                                                             `statut_absence` fait foi. -->
+                                                        <button class="btn-round-edit btn-round-consommer tt-action-btn"
+                                                                type="button"
+                                                                *ngIf="!consommee(row)"
+                                                                [disabled]="row._processing"
+                                                                nz-tooltip
+                                                                nzTooltipTitle="Ajouter cette planification aux absences"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="consommer(row)">
+                                                            <app-feather-icon *ngIf="!row._processing" class="icon-small" [icon]="'check-circle'"></app-feather-icon>
+                                                            <span *ngIf="row._processing" class="btn-spin"></span>
+                                                        </button>
+                                                        <span class="tt-consommee" *ngIf="consommee(row)"
+                                                              nz-tooltip
+                                                              nzTooltipTitle="Déjà reportée dans les absences"
+                                                              nzTooltipPlacement="top">
+                                                            <app-feather-icon class="icon-small" [icon]="'check'"></app-feather-icon>
+                                                        </span>
+                                                        <button class="btn-round-edit tt-action-btn"
+                                                                type="button"
+                                                                nz-tooltip
+                                                                nzTooltipTitle="Modifier la planification"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="openModal(row)">
+                                                            <app-feather-icon class="icon-small" [icon]="'edit-3'"></app-feather-icon>
+                                                        </button>
+                                                        <button class="btn-round-edit btn-round-suppr tt-action-btn"
+                                                                type="button"
+                                                                nz-tooltip
+                                                                nzTooltipTitle="Supprimer la planification"
+                                                                nzTooltipPlacement="top"
+                                                                (click)="supprimer(row)">
+                                                            <app-feather-icon *ngIf="!row._processing" class="icon-small" [icon]="'trash-2'"></app-feather-icon>
+                                                            <span *ngIf="row._processing" class="btn-spin"></span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <!-- Aucune donnée -->
+                                                <div *ngIf="!isloading && !rowsPage.length" class="op-empty-state">
+                                                    <app-feather-icon class="icon-inbox" [icon]="'inbox'"></app-feather-icon>
+                                                    <span>Aucune donnée trouvée !</span>
+                                                    <small *ngIf="searchValue">
+                                                        Aucun résultat pour « {{ searchValue }} »
+                                                    </small>
+                                                </div>
+                                            </div>
+
+                                        </div>
+                                    </div>
+
+                                    <!-- Ascenseur horizontal dessiné -->
+                                    <div class="tt-hscroll" *ngIf="hScrollVisible" #hBar
+                                         (pointerdown)="onBarPointerDown($event)">
+                                        <div class="tt-hscroll-thumb"
+                                             [style.width.px]="thumbWidth"
+                                             [style.left.px]="thumbLeft"></div>
+                                    </div>
+
+                                    <!-- Pied : total + pagination -->
+                                    <div class="tree-table-footer">
+                                        <span class="tt-total">
+                                            Total : <strong>{{ total }}</strong> enregistrement(s)
+                                        </span>
+
+                                        <div class="tt-pager" *ngIf="total">
+                                            <nz-select class="tt-pager-select"
+                                                       [ngModel]="pageSize"
+                                                       (ngModelChange)="changerTaille($event)"
+                                                       nzSize="small"
+                                                       [nzDropdownMatchSelectWidth]="false"
+                                                       nzDropdownClassName="tt-pager-dropdown"
+                                                       title="Lignes par page">
+                                                <nz-option *ngFor="let t of taillesPage"
+                                                           [nzValue]="t"
+                                                           [nzLabel]="t + ' / page'"></nz-option>
+                                            </nz-select>
+
+                                            <button class="tt-pager-btn" type="button"
+                                                    [disabled]="pageIndex <= 1"
+                                                    (click)="allerPage(pageIndex - 1)"
+                                                    title="Page précédente">
+                                                <i class="fa-solid fa-chevron-left"></i>
+                                            </button>
+
+                                            <span class="tt-pager-page">{{ pageIndex }} / {{ nbPages }}</span>
+
+                                            <button class="tt-pager-btn" type="button"
+                                                    [disabled]="pageIndex >= nbPages"
+                                                    (click)="allerPage(pageIndex + 1)"
+                                                    title="Page suivante">
+                                                <i class="fa-solid fa-chevron-right"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </ng-container>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </app-card>
+        </div>
+    </div>
+
+    @if(modalOpen) {
+    <app-planification-modal [dataLigne]="dataLigne" (modalOpen)="handleModal($event)"></app-planification-modal>
+    }
+
+    <!-- Report dans les absences : trois étapes, validation à la dernière. -->
+    @if(modalConsoOpen) {
+    <app-consommer-modal [dataLigne]="ligneConso" (modalOpen)="handleConsoModal($event)"></app-consommer-modal>
+    }
+</div>

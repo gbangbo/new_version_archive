@@ -1,0 +1,1234 @@
+@use '../tableau-grille';
+
+// ═══════════════════════════════════════
+// CONTAINER
+// ═══════════════════════════════════════
+.table-container {
+  //border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+  //box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* ═══════════════════════════════════════
+   TOOLBAR
+═══════════════════════════════════════ */
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
+
+  .edit-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #595959;
+    font-size: 13px;
+    user-select: none;
+
+    .edit-icon {
+      color: #1677ff;
+      font-size: 14px;
+    }
+  }
+
+  .search-input {
+    width: 300px;
+
+    input {
+      font-size: 13px;
+    }
+  }
+}
+
+/* ═══════════════════════════════════════
+   CELLULES EDITABLES
+═══════════════════════════════════════ */
+
+.editable-cell {
+  cursor: pointer;
+  position: relative;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background-color: #e6f4ff !important;
+
+    &::after {
+      content: '✎';
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: #1677ff;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+  }
+
+  input.ant-input {
+    font-size: 13px;
+    width: 100%;
+  }
+}
+
+/* ═══════════════════════════════════════
+   TEXTES CELLULES
+═══════════════════════════════════════ */
+
+.cell-text {
+  display: block;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+}
+
+.cell-placeholder {
+  color: #bfbfbf;
+  font-style: italic;
+}
+
+.action-text {
+  font-weight: 600;
+  color: #262626;
+  letter-spacing: 0.02em;
+}
+
+/* ═══════════════════════════════════════
+   BADGE RESULT
+═══════════════════════════════════════ */
+
+.col-result {
+  text-align: center;
+}
+
+.result-tag {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em;
+  border-radius: 4px !important;
+  padding: 1px 8px !important;
+}
+
+::ng-deep table thead tr th span::before {
+  content: none !important;
+}
+
+::ng-deep table thead tr th span {
+
+  right: 0px !important;
+}
+
+//--------
+
+.btn-edit-ghost {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: transparent;
+  border: 1px solid #dadada;
+  border-radius: 5px;
+  box-shadow: rgba(99, 99, 99, 0.2) 0px 2px 8px 0px;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 400;
+  font-family: inherit;
+  letter-spacing: 0.01em;
+  transition: background 0.2s ease, color 0.2s ease;
+  user-select: none;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    color: #F19106;
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+    filter: drop-shadow(0 0 3px #F19106);
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #e2e8f0;
+
+    svg {
+      transform: rotate(-8deg) scale(1.1);
+    }
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.btn-round-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  flex-shrink: 0;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    color: #334155;
+    transition: all 0.2s ease;
+  }
+
+  &:hover {
+    background: #f0f7ff;
+    border-color: #F19106;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+
+    svg {
+      color: #F19106;
+      transform: rotate(-8deg) scale(1.1);
+    }
+  }
+
+  &:active {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  }
+}
+
+::ng-deep .result-tag {
+  width: 100% !important;
+  text-align: center !important;
+}
+
+.icon-small {
+  ::ng-deep svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+}
+
+//---------------------------------------
+
+// ══════════════════════════════════════════════════════════
+// LISTE OPs — STYLES
+// ══════════════════════════════════════════════════════════
+
+// ── Spinner ───────────────────────────────────────────────
+.op-spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #E2E8F0;
+  border-top-color: #1D4ED8;
+  border-radius: 50%;
+  animation: op-spin 0.8s linear infinite;
+  margin: 0 auto;
+}
+
+@keyframes op-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.op-loading {
+  pointer-events: none;
+  opacity: 0.5;
+  filter: blur(1px);
+  transition: all 0.2s;
+}
+
+// ── Toolbar ───────────────────────────────────────────────
+.op-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F1F5F9;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.op-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.op-toolbar-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.op-toolbar-icon {
+  width: 36px;
+  height: 36px;
+  //background: linear-gradient(135deg, #faf0e4, #faf0e4);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color:var(--ico-title);
+  flex-shrink: 0;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.fa-clipboard {
+  font-size: 26px;
+}
+
+.op-toolbar-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: 0.02em;
+}
+
+.op-toolbar-count {
+  display: block;
+  font-size: 11px;
+  color: #94A3B8;
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+.op-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// ── Search ────────────────────────────────────────────────
+.op-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.op-search-icon {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.op-search-input {
+  height: 34px;
+  padding: 0 32px 0 32px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #334155;
+  background: #F8FAFC;
+  outline: none;
+  width: 220px;
+  transition: all 0.2s;
+
+  &::placeholder {
+    color: #CBD5E1;
+  }
+
+  &:focus {
+    border-color: #3B82F6;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    width: 260px;
+  }
+}
+
+.op-search-clear {
+  position: absolute;
+  right: 8px;
+  border: none;
+  background: none;
+  color: #94A3B8;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 4px;
+
+  &:hover {
+    color: #475569;
+    background: #F1F5F9;
+  }
+}
+
+// ── Boutons toolbar ───────────────────────────────────────
+.op-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+  white-space: nowrap;
+
+  &.op-btn-outline {
+    border: 1.5px solid #E2E8F0;
+    background: white;
+    color: #475569;
+
+    &:hover {
+      border-color: #CBD5E1;
+      background: #F8FAFC;
+      color: #1E293B;
+    }
+  }
+
+  &.op-btn-primary {
+    border: none;
+    background: linear-gradient(135deg, #1D4ED8, #2563EB);
+    color: white;
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
+
+    &:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(29, 78, 216, 0.35);
+    }
+  }
+}
+
+// ── Table rows ────────────────────────────────────────────
+.op-table-row {
+  transition: background 0.15s;
+
+  &:hover td {
+    background: #F8FAFC !important;
+  }
+}
+
+// ── Numéro de ligne ───────────────────────────────────────
+.op-row-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #F1F5F9;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+// ── Référence ─────────────────────────────────────────────
+.op-ref-cell {
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  color: #334155;
+  font-weight: 600;
+}
+
+// ── Bénéficiaire ──────────────────────────────────────────
+.op-benef-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// La période (dates) ne doit pas se couper au milieu
+.op-periode-cell .cell-text {
+  white-space: nowrap;
+}
+
+.op-benef-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #DBEAFE, #BFDBFE);
+  color: #1D4ED8;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+// ── Exercice badge ────────────────────────────────────────
+.op-exo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  background: #F0FDF4;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+// ── Mode règlement ────────────────────────────────────────
+.op-mode-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #475569;
+}
+
+// ── Montant ───────────────────────────────────────────────
+.op-montant-cell {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+
+  small {
+    font-size: 10px;
+    font-weight: 500;
+    color: #94A3B8;
+    margin-left: 3px;
+  }
+}
+
+// ── Actions ───────────────────────────────────────────────
+.op-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+// ── Empty state ───────────────────────────────────────────
+.op-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  gap: 10px;
+
+  svg {
+    width: 48px;
+    height: 48px;
+    color: #CBD5E1;
+  }
+
+  span {
+    font-size: 14px;
+    font-weight: 600;
+    color: #94A3B8;
+  }
+
+  small {
+    font-size: 12px;
+    color: #CBD5E1;
+  }
+}
+
+::ng-deep .icon-inbox > svg {
+  width: 40px !important;
+  height: 40px !important;
+  opacity: 0.5;
+}
+
+
+
+
+/* ═══════════════════════════════════════
+   COLONNES DU TABLEAU
+   ──────────────────────────────────────
+   La charte est dans `_tableau-grille.scss`. Ici, seulement ce qui est propre
+   à cet écran : la largeur de chaque colonne, et leur somme.
+   Largeurs serrées au plus juste : la somme ci-dessous est la largeur en deçà
+   de laquelle l'ascenseur horizontal apparaît.
+═══════════════════════════════════════ */
+
+$col-agent: 175px;
+$col-remplacant: 175px;
+$col-type: 150px;
+// Juste de quoi écrire « 22-12-2026 au 01-02-2027 » d'un seul tenant.
+$col-periode: 175px;
+$col-duree: 115px;
+$col-annee: 85px;
+$col-statut: 125px;
+// Trois boutons de 28 px et deux écarts de 6 px : consommer, modifier, supprimer.
+$col-actions: 122px;
+
+:host {
+  --tt-min-width: #{$col-agent + $col-remplacant + $col-type + $col-periode
+                    + $col-duree + $col-annee + $col-statut + $col-actions};
+}
+
+.ttc-agent      { width: $col-agent;      min-width: $col-agent; }
+.ttc-remplacant { width: $col-remplacant; min-width: $col-remplacant; }
+.ttc-type       { width: $col-type;       min-width: $col-type; }
+
+.ttc-periode {
+  // Seule colonne extensible : elle absorbe la largeur restante.
+  flex: 1 0 $col-periode;
+  width: $col-periode;
+  min-width: $col-periode;
+  color: #64748B;
+}
+
+.ttc-duree {
+  width: $col-duree;
+  min-width: $col-duree;
+  justify-content: center;
+}
+
+.ttc-annee {
+  width: $col-annee;
+  min-width: $col-annee;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ttc-statut {
+  width: $col-statut;
+  min-width: $col-statut;
+  justify-content: center;
+}
+
+.ttc-actions {
+  width: $col-actions;
+  min-width: $col-actions;
+  justify-content: center;
+  gap: 6px;
+}
+
+// Bouton de suppression : même rond, teinte rouge au survol seulement.
+// Report dans les absences : vert, pour le distinguer des deux actions
+// d'entretien (modifier, supprimer) qui l'entourent.
+.btn-round-consommer {
+  &:hover:not(:disabled) {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+
+    ::ng-deep svg {
+      color: #16a34a;
+      transform: none;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+// Une planification déjà reportée : plus de bouton, une marque.
+.tt-consommee {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #bbf7d0;
+  border-radius: 50%;
+  background: #f0fdf4;
+  cursor: default;
+
+  ::ng-deep svg {
+    width: 13px;
+    height: 13px;
+    color: #16a34a;
+  }
+}
+
+.btn-round-suppr {
+  &:hover {
+    background: #fef2f2;
+    border-color: #fecaca;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+
+    ::ng-deep svg {
+      color: #dc2626;
+      transform: none;
+    }
+  }
+}
+
+/* Durée : pastille douce, teinte selon l'état de la planification.
+   L'aplat d'un `nz-tag` pesait lourd pour une donnée qu'on survole. */
+.jr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.jr-point {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+// Période encore à venir ou en cours.
+.jr-normal {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+// Période passée.
+.jr-termine {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+// Dates incomplètes : rien à décompter.
+.jr-inconnu {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  font-style: italic;
+
+  .jr-point {
+    background: transparent;
+    border: 1px solid currentColor;
+  }
+}
+
+/* Statut : même pastille douce que la durée. Un `nz-tag` prenait tout le creux
+   de la cellule et coupait « À consommer » en trois lignes. */
+.st-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.st-point {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+// Déjà reportée dans les absences.
+.st-ok {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+// Type d'absence : simple libellé, sans pastille (charte RH).
+.tt-row > .ttc-type .op-type-badge {
+  padding-left: 0;
+  padding-right: 0;
+  background: transparent;
+  border-color: transparent;
+  text-transform: capitalize;
+  color: #374151;
+  font-weight: 500;
+}
+
+// Une période et une durée coupées en deux se lisent mal : jamais de retour ligne.
+.tt-row > .ttc-periode .tt-name-text,
+.tt-row > .ttc-duree,
+.tt-row > .ttc-duree * {
+  white-space: nowrap;
+}
+
+// Lignes d'une hauteur régulière, quel que soit le contenu.
+.tt-row {
+  min-height: 52px;
+}
+
+// ── Filtre d'année de la barre d'outils ─────────────────────────────────
+.op-filtre-annee {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.op-annee-select {
+  width: 104px;
+
+  ::ng-deep .ant-select-selector {
+    height: 34px !important;
+    border: 1.5px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    background: #fff !important;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  ::ng-deep .ant-select-selection-item {
+    line-height: 31px !important;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 767px) {
+  $m-agent: 145px;
+  $m-remplacant: 145px;
+  $m-type: 105px;
+  $m-periode: 165px;
+  $m-duree: 105px;
+  $m-annee: 75px;
+  $m-statut: 95px;
+  $m-actions: 90px;
+
+  :host {
+    --tt-min-width: #{$m-agent + $m-remplacant + $m-type + $m-periode
+                      + $m-duree + $m-annee + $m-statut + $m-actions};
+  }
+
+  // Sélecteurs enfants pour repasser devant `.tt-row > div { flex-shrink: 0 }`
+  .tree-table-header > .ttc-periode,
+  .tt-row > .ttc-periode {
+    flex: 1 0 $m-periode;
+    min-width: $m-periode;
+  }
+
+  .ttc-agent      { width: $m-agent !important;      min-width: $m-agent !important; }
+  .ttc-remplacant { width: $m-remplacant !important; min-width: $m-remplacant !important; }
+  .ttc-type       { width: $m-type !important;       min-width: $m-type !important; }
+  .ttc-duree      { width: $m-duree !important;      min-width: $m-duree !important; }
+  .ttc-annee      { width: $m-annee !important;      min-width: $m-annee !important; }
+  .ttc-statut     { width: $m-statut !important;     min-width: $m-statut !important; }
+  .ttc-actions    { width: $m-actions;               min-width: $m-actions; }
+}
+
+
+/* ═══════════════════════════════════════
+   CALENDRIER
+   ──────────────────────────────────────
+   Une grille CSS : colonne des noms figée à gauche, puis une colonne par jour.
+   La largeur d'une case est la seule variable à bouger pour resserrer le mois.
+═══════════════════════════════════════ */
+
+:host {
+  --cal-nom: 220px;
+  --cal-case: 34px;
+}
+
+// ── Bascule calendrier / liste ──────────────────────────────────────────
+.cal-vues {
+  display: inline-flex;
+  padding: 3px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+
+.cal-vue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+
+  &:hover { color: #0F172A; }
+
+  &.is-active {
+    background: #fff;
+    color: rgba(0, 54, 110, 0.95);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  }
+}
+
+// ── Navigation dans les mois ────────────────────────────────────────────
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #F1F5F9;
+  flex-wrap: wrap;
+}
+
+.cal-nav-btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+  }
+}
+
+.cal-nav-today {
+  font-weight: 600;
+  padding: 0 12px;
+}
+
+.cal-nav-mois {
+  min-width: 150px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+  text-transform: capitalize;
+}
+
+// ── Légende des types ───────────────────────────────────────────────────
+.cal-legende {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.cal-legende-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  text-transform: capitalize;
+}
+
+.cal-legende-pastille {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+// ── La grille ───────────────────────────────────────────────────────────
+.cal-shell {
+  position: relative;
+}
+
+.cal-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cal-grid {
+  display: grid;
+  min-width: max-content;
+  align-items: stretch;
+}
+
+// En-têtes
+.cal-corner {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  border-right: 1px solid #E2E8F0;
+}
+
+.cal-corner-nom {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  height: 36px;
+}
+
+// Recherche d'agent, posee en tete de la colonne des noms : avec une centaine
+// de lignes, la trouver a l'oeil au defilement est long.
+.cal-filtre {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.cal-filtre-icone {
+  position: absolute;
+  left: 8px;
+  font-size: 10px;
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.cal-filtre-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 24px 0 24px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 11px;
+  color: #0F172A;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &::placeholder { color: #B8C2CE; }
+
+  &:focus {
+    border-color: #93C5FD;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+  }
+}
+
+.cal-filtre-clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #E2E8F0;
+  color: #64748B;
+  font-size: 8px;
+  cursor: pointer;
+
+  &:hover { background: #CBD5E1; }
+}
+
+.cal-corner-sem {
+  height: 30px;
+}
+
+.cal-sem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  border-left: 1px solid #E2E8F0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+// Le mois est rappelé sur la semaine qui l'ouvre : la grille en couvre deux.
+.cal-sem-mois {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0F172A;
+  text-transform: capitalize;
+}
+
+.cal-jour-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94A3B8;
+  text-transform: capitalize;
+
+  &.is-weekend { background: #F1F5F9; }
+  &.is-hors { color: #CBD5E1; }
+  &.is-today {
+    color: rgba(0, 54, 110, 0.95);
+    font-weight: 800;
+  }
+}
+
+// Colonne des noms, figée pendant le défilement horizontal
+.cal-nom {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 44px;
+  background: #fff;
+  border-bottom: 1px solid #F1F5F9;
+  border-right: 1px solid #E2E8F0;
+  overflow: hidden;
+}
+
+.cal-nom-texte {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-nom-badge {
+  flex-shrink: 0;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+// Une case = un jour pour un agent
+.cal-case {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-bottom: 1px solid #F1F5F9;
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:hover { background: #EFF6FF; }
+
+  &.is-weekend { background: #F8FAFC; }
+  &.is-today { box-shadow: inset 0 0 0 1px rgba(0, 54, 110, 0.35); }
+}
+
+.cal-num {
+  font-size: 11px;
+  color: #94A3B8;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-case.is-hors .cal-num {
+  color: #E2E8F0;
+}
+
+// La pastille d'absence. Les coins ne s'arrondissent qu'aux extrémités de la
+// période : au milieu, les jours se suivent sans couture.
+.cal-pastille {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 28px;
+  margin: 0 1px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font-size: 11px;
+
+  &.deb {
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+    margin-left: 3px;
+  }
+
+  &.fin {
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin-right: 3px;
+  }
+}
+
+// Premier jour d'une période déjà reportée dans les absences : un point vert
+// en angle, pour distinguer d'un coup d'œil le prévisionnel du consommé.
+.cal-pastille.is-consommee {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid #fff;
+    border-radius: 50%;
+    background: #16a34a;
+  }
+}
+
+// Une case hors du mois affiché reste lisible mais s'efface.
+.cal-case.is-hors .cal-pastille {
+  opacity: 0.45;
+}
+
+.cal-aide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-top: 1px solid #F1F5F9;
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+@media (max-width: 767px) {
+  :host {
+    --cal-nom: 150px;
+    --cal-case: 30px;
+  }
+
+  .cal-nav-mois {
+    min-width: 110px;
+    font-size: 13px;
+  }
+
+  .cal-legende {
+    margin-left: 0;
+    width: 100%;
+  }
+}

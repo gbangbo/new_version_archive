@@ -1,0 +1,74 @@
+<!-- ═══ MODAL : créer / modifier un expéditeur ═══════════════════════════════
+     Même gabarit que les autres popups de configuration (classes fi-*).
+     `category-popup` est conservée sur le panneau : les styles globaux des
+     champs du projet (form-control, select2) s'y accrochent. -->
+<div class="fi-backdrop">
+    <div class="fi-panel category-popup">
+        <div class="fi-header">
+            <div class="fi-header-titles">
+                <span class="fi-title">
+                    <i class="fa-regular fa-paper-plane"></i>
+                    {{ estEdition ? "Modifier l'expéditeur" : 'Nouvel expéditeur' }}
+                </span>
+            </div>
+            <button class="fi-close" type="button" (click)="closeModal()" title="Fermer"
+                    [disabled]="isloading">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form [formGroup]="validationForm" (ngSubmit)="submitForm()">
+            <div class="fi-body custom-input">
+                <div class="fi-alert" *ngIf="errorTexte">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ errorTexte }}
+                </div>
+
+                <div class="grid grid-cols-12 gap-4">
+
+                    <div class="col-span-12">
+                        <label class="form-label" for="nom_expediteur">
+                            Nom de l'expéditeur <span class="txt-danger">*</span>
+                        </label>
+                        <input class="form-control" id="nom_expediteur" type="text"
+                               placeholder="Nom de la structure ou de la personne"
+                               formControlName="nom_expediteur"
+                               [ngClass]="{ 'is-invalid': validationForm.controls['nom_expediteur'].touched && validationForm.controls['nom_expediteur'].errors?.['required'], 'is-valid': validationForm.controls['nom_expediteur'].valid }">
+                        @if(validationForm.controls['nom_expediteur'].touched &&
+                        validationForm.controls['nom_expediteur'].errors?.['required']) {
+                        <div class="invalid-feedback">Veuillez saisir le nom de l'expéditeur.</div>
+                        }
+                    </div>
+
+                    <div class="col-span-12">
+                        <label class="form-label" for="email_expediteur">Adresse électronique</label>
+                        <input class="form-control" id="email_expediteur" type="email"
+                               placeholder="courrier@exemple.ci"
+                               formControlName="email_expediteur"
+                               [ngClass]="{ 'is-invalid': validationForm.controls['email_expediteur'].touched && validationForm.controls['email_expediteur'].errors?.['email'] }">
+                        @if(validationForm.controls['email_expediteur'].touched &&
+                        validationForm.controls['email_expediteur'].errors?.['email']) {
+                        <div class="invalid-feedback">Cette adresse électronique n'est pas valide.</div>
+                        }
+                    </div>
+
+                    <div class="col-span-12">
+                        <label class="form-label" for="contact_expediteur">Contact</label>
+                        <input class="form-control" id="contact_expediteur" type="text"
+                               placeholder="Téléphone ou personne à joindre"
+                               formControlName="contact_expediteur">
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="fi-footer">
+                <button class="fi-btn fi-btn-cancel" type="button"
+                        [disabled]="isloading" (click)="closeModal()">Annuler</button>
+                <button class="fi-btn fi-btn-confirm" type="submit" [disabled]="isloading">
+                    <i class="fa-solid" [ngClass]="isloading ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                    {{ isloading ? 'Enregistrement…' : (estEdition ? 'Modifier' : 'Créer') }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

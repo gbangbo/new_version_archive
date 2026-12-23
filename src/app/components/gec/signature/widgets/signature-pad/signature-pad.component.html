@@ -3,7 +3,7 @@
 
         <div class="im-header">
             <div class="im-header-titles">
-                <span class="im-title"><i class="fa-solid fa-pen-nib"></i> {{ intitule }}</span>
+                <span class="im-title"><svg class="sp-ic" viewBox="0 0 24 24"><path d="M3 15c2.5-6 4.2 3.5 6.6-1.7C11.6 9 12.4 5 10.6 4.6 8.4 4.1 9.3 14.6 13 16c2.4.9 3.4-1.4 5-2"/><path d="M4 20h16"/></svg> {{ intitule }}</span>
                 <span class="im-subtitle">
                     @if (nom) { Au nom de {{ nom }} } @else { Apposez votre tracé }
                 </span>
@@ -22,16 +22,16 @@
                 @if (specimen) {
                     <button type="button" class="sp-onglet" [class.actif]="onglet === 'specimen'"
                             (click)="changerOnglet('specimen')">
-                        <i class="fa-solid fa-bookmark"></i> Mon spécimen
+                        <svg class="sp-ic" viewBox="0 0 24 24"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg> Mon spécimen
                     </button>
                 }
                 <button type="button" class="sp-onglet" [class.actif]="onglet === 'tracer'"
                         (click)="changerOnglet('tracer')">
-                    <i class="fa-solid fa-signature"></i> Tracer
+                    <svg class="sp-ic" viewBox="0 0 24 24"><path d="M3 15c2.5-6 4.2 3.5 6.6-1.7C11.6 9 12.4 5 10.6 4.6 8.4 4.1 9.3 14.6 13 16c2.4.9 3.4-1.4 5-2"/><path d="M4 20h16"/></svg> Tracer
                 </button>
                 <button type="button" class="sp-onglet" [class.actif]="onglet === 'importer'"
                         (click)="changerOnglet('importer')">
-                    <i class="fa-solid fa-image"></i> Importer une image
+                    <svg class="sp-ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L5 21"/></svg> Importer une image
                 </button>
             </div>
 
@@ -43,19 +43,68 @@
             }
 
             @if (onglet === 'tracer') {
+                <!-- Stylo ou gomme : la gomme efface au trait, le lien
+                     « Tout effacer » remet la toile à blanc. -->
+                <div class="sp-outils">
+                    <div class="sp-groupe">
+                        <button type="button" class="sp-outil" [class.actif]="outil === 'stylo'"
+                                (click)="choisirOutil('stylo')" title="Stylo">
+                            <svg class="sp-ic" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Stylo
+                        </button>
+                        <button type="button" class="sp-outil" [class.actif]="outil === 'gomme'"
+                                (click)="choisirOutil('gomme')" title="Gomme">
+                            <svg class="sp-ic" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Gomme
+                        </button>
+                    </div>
+
+                    @if (outil === 'gomme') {
+                        <div class="sp-tailles">
+                            <span class="sp-tailles-titre">Épaisseur</span>
+                            @for (taille of taillesGomme; track taille) {
+                                <button type="button" class="sp-taille"
+                                        [class.actif]="tailleGomme === taille"
+                                        (click)="choisirTailleGomme(taille)"
+                                        [title]="taille + ' px'">
+                                    <span class="sp-taille-rond"
+                                          [style.width.px]="taille / 2 + 4"
+                                          [style.height.px]="taille / 2 + 4"></span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
                 <div class="sp-zone">
-                    <canvas #toile class="sp-toile"
+                    <canvas #toile class="sp-toile" [class.gomme]="outil === 'gomme'"
                             (pointerdown)="commencer($event)"
                             (pointermove)="tracer($event)"
+                            (pointerenter)="surEntree($event)"
                             (pointerup)="terminer($event)"
                             (pointercancel)="terminer($event)"
-                            (pointerleave)="terminer($event)"></canvas>
+                            (pointerleave)="surSortie($event)"></canvas>
                     <span class="sp-ligne-guide"></span>
+
+                    <!-- Rond de visite : la gomme montre sa morsure avant d'appuyer. -->
+                    @if (outil === 'gomme' && curseur.visible) {
+                        <span class="sp-curseur-gomme"
+                              [style.left.px]="curseur.x"
+                              [style.top.px]="curseur.y"
+                              [style.width.px]="tailleGomme"
+                              [style.height.px]="tailleGomme"></span>
+                    }
                 </div>
+
                 <div class="sp-barre">
-                    <p class="sp-aide">Tracez à la souris, au doigt ou au stylet.</p>
+                    <p class="sp-aide">
+                        @if (outil === 'gomme') {
+                            Passez la gomme sur le traçé pour en retirer une partie.
+                        } @else {
+                            Tracez à la souris, au doigt ou au stylet.
+                        }
+                    </p>
+                    <!-- Pas de corbeille ici : on efface un tracé, on ne jette rien. -->
                     <button type="button" class="sp-lien" (click)="effacer()">
-                        <i class="fa-solid fa-eraser"></i> Effacer
+                        <svg class="sp-ic" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Tout effacer
                     </button>
                 </div>
             }
@@ -66,7 +115,7 @@
                         <img [src]="importee" alt="Image importée"/>
                     } @else {
                         <label class="sp-depot">
-                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <svg class="sp-ic sp-ic-depot" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="m8 17 4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg>
                             <span>Choisir une image de votre {{ intitule.toLowerCase() }}</span>
                             <small>PNG ou JPEG — le fond blanc est retiré automatiquement</small>
                             <input type="file" accept="image/*" (change)="importer($event)" hidden/>
@@ -77,7 +126,7 @@
                     <div class="sp-barre">
                         <p class="sp-aide">Fond blanc retiré, image recadrée sur le tracé.</p>
                         <button type="button" class="sp-lien" (click)="importee = ''">
-                            <i class="fa-solid fa-rotate-left"></i> Changer d'image
+                            <svg class="sp-ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Changer d'image
                         </button>
                     </div>
                 }

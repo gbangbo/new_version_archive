@@ -23,12 +23,14 @@ import {environment} from '../../../../environments/environment';
 // ══ Endpoints ══════════════════════════════════════════════════════════════
 
 /**
- * Conversion de la version finale en PDF. Seul endpoint **indispensable**
- * côté serveur pour que la fonctionnalité soit complète : un .docx ne peut pas
- * être converti fidèlement dans un navigateur.
- * Une pièce déjà au format PDF ne passe pas par là.
+ * Conversion d'un document Word en PDF — **en service**.
+ *
+ * POST `api/:imputations/convertir-word-pdf`, corps `{ uid_piece }` :
+ * l'uid de la pièce Word du fil. Un .docx ne peut pas être converti
+ * fidèlement dans un navigateur, d'où cet appel ; une pièce déjà au format
+ * PDF ne passe pas par là.
  */
-export const VERSION_FINALE_PDF_URL = `${environment.api_url}api/:imputations/version-finale-pdf`;
+export const CONVERTIR_WORD_PDF_URL = `${environment.api_url}api/:imputations/convertir-word-pdf`;
 
 /** Création du circuit — à construire. */
 export const PARAPHEUR_URL = `${environment.api_url}api/:parapheurs`;
@@ -96,6 +98,14 @@ export interface LigneSignataire {
     trace: string;
     /** Initiales apposées en paraphe, en data-URL PNG. */
     traceParaphe: string;
+    /**
+     * uid rendu par `api/:imputations/signataire` pour cette ligne.
+     * Vide tant que le serveur n'a pas numéroté : c'est lui qui permet de
+     * MODIFIER la ligne (action 2) au lieu d'en créer une seconde.
+     */
+    uidServeur?: string;
+    /** Idem pour `api/:imputations/parapheur`, qui tient ses propres lignes. */
+    uidServeurParaphe?: string;
 }
 
 /**
@@ -122,6 +132,16 @@ export interface DossierSignature {
     emplacements: EmplacementSignature[];
     creePar: string;
     creeLe: string;
+    /**
+     * uid de la pièce jointe qui ancre le circuit côté serveur.
+     *
+     * Les deux endpoints du back sont rattachés à une PIÈCE, or chaque geste
+     * republie le document et crée donc une pièce de plus. Tout le circuit
+     * reste accroché à la pièce publiée à la clôture, sinon les lignes se
+     * disperseraient sur autant de pièces que de signatures. Il voyage dans
+     * les métadonnées du PDF, donc chaque signataire retrouve la même ancre.
+     */
+    piece?: string;
 }
 
 // ══ Fabrication ════════════════════════════════════════════════════════════
@@ -145,6 +165,7 @@ export function dossierVide(imputation: string, auteur: string): DossierSignatur
         emplacements: [],
         creePar: auteur,
         creeLe: new Date().toISOString(),
+        piece: '',
     };
 }
 

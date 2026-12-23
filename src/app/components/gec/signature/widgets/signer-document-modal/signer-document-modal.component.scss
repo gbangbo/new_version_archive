@@ -228,6 +228,18 @@ app-signature-atelier {
   color: #94a3b8;
 }
 
+.sd-note-ok {
+  color: #047857;
+
+  i { margin-right: 6px; }
+}
+
+.sd-note-ko {
+  color: #b91c1c;
+
+  i { margin-right: 6px; }
+}
+
 /* ══ Refus ════════════════════════════════════════════════════════════════ */
 .sd-refus-lien {
   border: none;

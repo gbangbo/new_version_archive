@@ -1,0 +1,237 @@
+<!-- Report d'une planification dans les absences : même coque fi-* que les
+     autres popups RH, en trois étapes — ce qui est planifié, ce que l'absence
+     exige en plus, puis la validation. Charte dans `rh/_popup-flash.scss`. -->
+<div class="fi-backdrop">
+    <div class="fi-panel fi-panel-large">
+
+        <div class="fi-header">
+            <div class="fi-header-titles">
+                <span class="fi-title">
+                    <i class="fa-regular fa-circle-check"></i>
+                    Ajouter cette planification aux absences
+                </span>
+            </div>
+            <button class="fi-close" type="button" (click)="closeModal()" title="Fermer"
+                    [disabled]="isloading">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form class="fi-form custom-input" novalidate [formGroup]="validationForm" (ngSubmit)="submitForm()">
+
+            <div class="fi-steps">
+                <button type="button" class="fi-step-pill" [class.is-active]="etape === 1"
+                        [class.is-done]="etape > 1" (click)="allerEtape(1)">
+                    <span class="fi-step-num">1</span> La planification
+                </button>
+                <span class="fi-step-sep"></span>
+                <button type="button" class="fi-step-pill" [class.is-active]="etape === 2"
+                        [class.is-done]="etape > 2"
+                        [disabled]="!planificationComplete" (click)="allerEtape(2)">
+                    <span class="fi-step-num">2</span> L'absence
+                </button>
+                <span class="fi-step-sep"></span>
+                <button type="button" class="fi-step-pill" [class.is-active]="etape === 3"
+                        [disabled]="!planificationComplete || !etape2Valide" (click)="allerEtape(3)">
+                    <span class="fi-step-num">3</span> Validation
+                </button>
+            </div>
+
+            <div class="fi-body">
+
+                <div class="fi-alert" *ngIf="errorTexte">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ errorTexte }}
+                </div>
+
+                <!-- Étape 1 — ce qui est planifié. Rien ne se saisit ici. -->
+                <div class="fi-step-bloc" [class.fi-step-bloc--off]="etape !== 1">
+
+                    <div class="fi-recap">
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Agent en absence</span>
+                            <span class="fi-recap-valeur fi-recap-fort">{{ agent }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Agent remplaçant</span>
+                            <span class="fi-recap-valeur">{{ remplacant }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Type d'absence</span>
+                            <span class="fi-recap-valeur">{{ type }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Période prévue</span>
+                            <span class="fi-recap-valeur">{{ periode }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Durée</span>
+                            <span class="fi-recap-valeur">{{ duree }}</span>
+                        </div>
+                    </div>
+
+                    @if (planificationComplete) {
+                    <div class="fi-note">
+                        <i class="fa-regular fa-circle-question"></i>
+                        <span>
+                            Ces valeurs sont reprises telles quelles : l'absence créée portera
+                            la même période que la planification. Pour les changer, fermez ce
+                            popup et modifiez d'abord la planification.
+                        </span>
+                    </div>
+                    } @else {
+                    <div class="fi-note fi-note-ko">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>
+                            Planification incomplète : il manque {{ manquants.join(', ') }}.
+                            Modifiez-la avant de la reporter.
+                        </span>
+                    </div>
+                    }
+
+                </div>
+                <!-- /Étape 1 -->
+
+                <!-- Étape 2 — ce que l'absence exige en plus du planning. -->
+                <div class="fi-step-bloc" [class.fi-step-bloc--off]="etape !== 2">
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="motif_absence">
+                            Motif de l'absence <span class="txt-danger">*</span>
+                        </label>
+                        <textarea class="form-control"
+                                  id="motif_absence"
+                                  rows="3"
+                                  formControlName="motif_absence"
+                                  placeholder="Motif porté sur l'autorisation d'absence"
+                                  [ngClass]="{ 'is-invalid': validationForm.controls['motif_absence'].touched && validationForm.controls['motif_absence'].errors?.['required'] }"></textarea>
+                        @if(validationForm.controls['motif_absence'].touched &&
+                        validationForm.controls['motif_absence'].errors?.['required']) {
+                        <div class="fi-erreur">Le motif est obligatoire.</div>
+                        }
+                    </div>
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="annee_absence">
+                            Année de congé <span class="txt-danger">*</span>
+                        </label>
+                        <nz-date-picker nzId="annee_absence"
+                                        class="w-full"
+                                        nzMode="year"
+                                        nzFormat="yyyy"
+                                        formControlName="annee_absence"
+                                        nzPlaceHolder="Sélectionnez l'année"
+                                        [nzAllowClear]="false"
+                                        [nzDisabledDate]="disabledAnnee">
+                        </nz-date-picker>
+                        <div class="fi-calc-info">
+                            <i class="fa-regular fa-circle-question"></i>
+                            Reprise de la planification. Année du droit à congé sur lequel s'impute
+                            l'absence — pas forcément celle de la période.
+                        </div>
+                    </div>
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="date_reprise">
+                            Date de reprise <span class="txt-danger">*</span>
+                            <span class="fi-calc-tag">proposée</span>
+                        </label>
+                        <nz-date-picker nzId="date_reprise"
+                                        class="w-full"
+                                        formControlName="date_reprise"
+                                        nzFormat="dd/MM/yyyy"
+                                        nzPlaceHolder="Premier jour travaillé après l'absence"
+                                        [nzDisabledDate]="disabledReprise">
+                        </nz-date-picker>
+                        @if(validationForm.controls['date_reprise'].touched &&
+                        validationForm.controls['date_reprise'].errors?.['required']) {
+                        <div class="fi-erreur">Veuillez indiquer la date de reprise.</div>
+                        }
+                        <div class="fi-calc-info">
+                            <i class="fa-regular fa-circle-question"></i>
+                            Lendemain de la fin, week-end sauté. Les jours fériés ne sont pas connus
+                            ici : corrigez la date si l'un d'eux tombe juste après l'absence.
+                        </div>
+                    </div>
+
+                </div>
+                <!-- /Étape 2 -->
+
+                <!-- Étape 3 — ce qui part, et le rappel que le report est unique. -->
+                <div class="fi-step-bloc" [class.fi-step-bloc--off]="etape !== 3">
+
+                    <div class="fi-recap">
+                        <div class="fi-recap-titre">L'absence qui va être créée</div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Agent en absence</span>
+                            <span class="fi-recap-valeur fi-recap-fort">{{ agent }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Agent remplaçant</span>
+                            <span class="fi-recap-valeur">{{ remplacant }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Type d'absence</span>
+                            <span class="fi-recap-valeur">{{ type }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Période</span>
+                            <span class="fi-recap-valeur">{{ periode }} ({{ duree }})</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Reprise</span>
+                            <span class="fi-recap-valeur">{{ repriseTexte }}</span>
+                        </div>
+                        <div class="fi-recap-ligne">
+                            <span class="fi-recap-label">Année de congé</span>
+                            <span class="fi-recap-valeur">{{ anneeTexte || '—' }}</span>
+                        </div>
+                        <div class="fi-recap-ligne fi-recap-ligne--bloc">
+                            <span class="fi-recap-label">Motif</span>
+                            <span class="fi-recap-valeur">{{ motif || '—' }}</span>
+                        </div>
+                    </div>
+
+                    <div class="fi-note fi-note-avis">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span>
+                            Ce report ne peut être fait <strong>qu'une seule fois</strong> : la
+                            planification passera au statut « Consommée » et le bouton disparaîtra
+                            de la liste.
+                        </span>
+                    </div>
+
+                </div>
+                <!-- /Étape 3 -->
+
+            </div>
+
+            <div class="fi-footer">
+                @if (etape === 1) {
+                <button class="fi-btn fi-btn-cancel" type="button" (click)="closeModal()">Annuler</button>
+                <button class="fi-btn fi-btn-confirm" type="button"
+                        [disabled]="!planificationComplete" (click)="allerEtape(2)">
+                    Suivant <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                } @else if (etape === 2) {
+                <button class="fi-btn fi-btn-cancel" type="button" (click)="allerEtape(1)">
+                    <i class="fa-solid fa-arrow-left"></i> Retour
+                </button>
+                <button class="fi-btn fi-btn-confirm" type="button"
+                        [disabled]="!etape2Valide" (click)="allerEtape(3)">
+                    Suivant <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                } @else {
+                <button class="fi-btn fi-btn-cancel" type="button"
+                        [disabled]="isloading" (click)="allerEtape(2)">
+                    <i class="fa-solid fa-arrow-left"></i> Retour
+                </button>
+                <button class="fi-btn fi-btn-confirm" type="submit" [disabled]="isloading">
+                    <i class="fa-solid" [ngClass]="isloading ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                    {{ isloading ? 'Création…' : "Créer l'absence" }}
+                </button>
+                }
+            </div>
+        </form>
+
+    </div>
+</div>

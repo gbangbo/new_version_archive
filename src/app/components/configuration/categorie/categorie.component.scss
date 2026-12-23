@@ -1007,12 +1007,12 @@
 // ══════════════════════════════════════════
 
 $col-toggle: 36px;
-$col-phone: 140px;
-$col-email: 200px;
+$col-phone: 120px;             // Position
+$col-email: 160px;             // Code
 $col-auth: 140px;
-$col-actions: 120px;           // repris du bloc doublon (2 boutons de 28px)
-$col-name: 260px;              // largeur mini de la colonne « Libellé »
-$tt-min-width: 440px;          // somme des colonnes -> déclenche le scroll horizontal
+$col-actions: 170px;           // 4 boutons de 28px + espaces
+$col-name: 280px;              // largeur mini de la colonne « Libellé de la série »
+$tt-min-width: 850px;          // somme des colonnes -> déclenche le scroll horizontal
 
 .tree-table-wrap {
   display: flex;
@@ -1338,7 +1338,7 @@ $tt-min-width: 440px;          // somme des colonnes -> déclenche le scroll hor
 .tree-table-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   padding: 8px 16px;
   border-top: 1px solid #E2E8F0;
   background: #F8FAFC;
@@ -1503,4 +1503,460 @@ $tt-min-width: 440px;          // somme des colonnes -> déclenche le scroll hor
     height: 26px !important;
     margin-right: 0 !important;   // neutralise le .mr-2 du template
   }
+}
+
+/* ══════════════════════════════════════════
+   Pagination du pied de tableau
+   Les séries RACINES sont paginées ; leurs sous-séries restent avec elles.
+══════════════════════════════════════════ */
+
+.tt-total small {
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+.tt-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tt-pager-pos {
+  font-size: 12px;
+  color: #0F172A;
+  font-weight: 600;
+  min-width: 56px;
+  text-align: center;
+}
+
+.tt-pager-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 5px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* Le `<select>` natif n'étant pas stylable, on reprend le `nz-select`
+   mis en place sur la liste des absences. */
+.tt-pager-select {
+  width: 104px;
+
+  ::ng-deep .ant-select-selector {
+    height: 28px !important;
+    border: 1.5px solid #e2e8f0 !important;
+    border-radius: 5px !important;
+    background: #fff !important;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  ::ng-deep .ant-select-selection-item {
+    line-height: 25px !important;
+    font-weight: 600;
+  }
+
+  &:hover ::ng-deep .ant-select-selector {
+    border-color: #cbd5e1 !important;
+  }
+
+  ::ng-deep .ant-select-arrow {
+    color: #94a3b8;
+    font-size: 10px;
+  }
+}
+
+::ng-deep .tt-pager-dropdown {
+  border-radius: 5px;
+  padding: 4px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+
+  .ant-select-item {
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .ant-select-item-option-active:not(.ant-select-item-option-selected) {
+    background: #f1f5f9;
+  }
+
+  .ant-select-item-option-selected {
+    background: rgba(0, 54, 110, 0.07) !important;
+    color: rgba(0, 54, 110, 0.95);
+    font-weight: 700;
+  }
+}
+
+/* Une série désactivée s'efface sans disparaître. */
+.ttc-statut ::ng-deep .ant-tag {
+  color: #fff;
+  border: none;
+}
+
+// ══ ONGLETS Liste / Organigramme ════════════════════
+// L'habillage vient de `.tab-links.nav-steps` dans styles.scss : c'est la
+// meme bascule que Role / Compte, on ne la redessine pas ici. Seule la mise
+// en ligne est verrouillee : le gabarit autorise le retour a la ligne, et les
+// deux onglets doivent rester cote a cote.
+
+.tab-links.nav-steps {
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  width: auto !important;
+  margin: 0 0 14px !important;
+
+  > li {
+    display: inline-flex !important;
+    align-items: center;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* ══════════════════════════════════════════
+   ORGANIGRAMME
+   Arbre de haut en bas. Les traits sont dessinés avec les bordures des
+   pseudo-éléments : aucun SVG, donc rien à recalculer au redimensionnement.
+══════════════════════════════════════════ */
+
+.og-zone {
+  padding: 12px 16px 20px;
+}
+
+// Un organigramme large déborde : c'est lui qui défile, pas la page.
+.og-canvas {
+  overflow: auto;
+  padding: 10px 4px 20px;
+  // Un deroule horizontal devient vite large : c'est lui qui defile.
+  max-height: 70vh;
+}
+
+.og-niveau {
+  display: flex;
+  flex-direction: column;      // les freres s'empilent, le deroule va vers la droite
+  justify-content: center;
+  position: relative;
+  margin: 0;
+  padding-left: 28px;          // place pour le coude de liaison
+  list-style: none;
+
+  > li {
+    position: relative;
+    display: flex;             // la carte et ses enfants cote a cote
+    align-items: center;
+    padding: 4px 0 4px 28px;
+    list-style: none;
+  }
+
+  // Trait horizontal : de la barre verticale jusqu'a la carte.
+  > li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 28px;
+    border-top: 1.5px solid #94A3B8;
+  }
+
+  // Barre verticale reliant les freres entre eux.
+  > li::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-left: 1.5px solid #94A3B8;
+  }
+
+  // Aux extremites, la barre s'arrete au niveau du coude.
+  > li:first-child::after {
+    top: 50%;
+  }
+
+  > li:last-child::after {
+    bottom: 50%;
+  }
+
+  // Enfant unique : un simple trait droit, pas de barre.
+  > li:only-child::after {
+    display: none;
+  }
+}
+
+// Trait sortant de la carte mere, jusqu'a la barre verticale de ses filles.
+// Sans lui, un vide reste entre une carte et ses sous-series.
+.og-niveau .og-niveau::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 28px;
+  border-top: 1.5px solid #94A3B8;
+}
+
+// Le premier niveau n'a pas de parent : ni coude ni barre.
+.og-canvas > .og-niveau {
+  padding-left: 0;
+}
+
+.og-canvas > .og-niveau > li {
+  padding-left: 0;
+}
+
+.og-canvas > .og-niveau > li::before,
+.og-canvas > .og-niveau > li::after {
+  display: none;
+}
+
+// ── La carte ──────────────────────────────
+.og-card {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  flex: 0 0 auto;
+  // Largeur ET hauteur fixes : c'est ce qui aligne les cartes d'un meme niveau.
+  width: 160px;
+  min-height: 46px;
+  justify-content: center;
+  padding: 6px 9px;
+  // Rectangle simple a bordure neutre, comme le modele : aucune couleur ici.
+  border: 1px solid #94A3B8;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    border-color: #475569;
+  }
+
+  &:hover .og-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+// Une série racine porte l'accent navy de la charte.
+// Les series racines ne se distinguent plus par une couleur : seul leur
+// rattachement direct a la societe les situe.
+.og-card-racine {
+  border-color: #64748B;
+}
+
+// Désactivée : visible mais en retrait.
+.og-card-inactive {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.og-code {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #64748B;
+}
+
+.og-nom {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.og-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+  flex-wrap: wrap;
+}
+
+// Etat en texte simple : une pastille alourdissait la carte.
+.og-etat {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #15803D;
+
+  &.off {
+    color: #94A3B8;
+  }
+}
+
+.og-enfants {
+  font-size: 9.5px;
+  color: #94A3B8;
+  font-weight: 600;
+}
+
+// ── Actions au survol ─────────────────────
+.og-actions {
+  position: absolute;
+  top: -12px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.og-act {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #E2E8F0;
+  border-radius: 5px;
+  background: #fff;
+  color: #475569;
+  font-size: 11px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+
+  &:hover {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1D4ED8;
+  }
+}
+
+/* Le tronc : la société, dont descendent toutes les séries. */
+// Le tronc : meme rectangle, bordure simplement plus franche.
+.og-card-societe {
+  width: 180px;
+  border: 1.5px solid #334155;
+
+  .og-nom {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  &:hover {
+    border-color: #0F172A;
+  }
+}
+
+.og-societe-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+
+/* ══════════════════════════════════════════
+   Barre d'outils de la vue complète : zoom et export
+══════════════════════════════════════════ */
+
+.og-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.og-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.og-tool-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #EFF6FF;
+    color: #1D4ED8;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.og-zoom-value {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.og-download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #1D4ED8, #2563EB);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
+  transition: all 0.2s;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(29, 78, 216, 0.35);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+
+/* Le dessin lui-même : c'est lui qui porte le zoom et qui est capturé. */
+.og-chart {
+  display: inline-block;
+  padding: 4px;
 }

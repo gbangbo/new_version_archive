@@ -82,9 +82,10 @@
 
 .cell-text {
   display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
 }
 
 .cell-placeholder {
@@ -452,6 +453,11 @@
   gap: 8px;
 }
 
+// La période (dates) ne doit pas se couper au milieu
+.op-periode-cell .cell-text {
+  white-space: nowrap;
+}
+
 .op-benef-avatar {
   width: 28px;
   height: 28px;
@@ -549,16 +555,21 @@
    ──────────────────────────────────────
    La charte est dans `_tableau-grille.scss`. Ici, seulement ce qui est propre
    à cet écran : la largeur de chaque colonne, et leur somme.
-   La colonne Actions porte DEUX boutons (valider, rejeter) : elle est plus
-   large que sur les autres écrans.
+   La colonne Actions porte TROIS boutons (détail, valider, rejeter) : elle est
+   plus large que sur les autres écrans.
 ═══════════════════════════════════════ */
 
-$col-agent: 200px;
-$col-remplacant: 200px;
-$col-type: 150px;
-$col-motif: 220px;
-$col-periode: 160px;
-$col-duree: 110px;
+// Largeurs serrées au plus juste : la somme ci-dessous est la largeur en deçà
+// de laquelle l'ascenseur horizontal apparaît. Chaque colonne tient son contenu
+// le plus long, et rien de plus.
+$col-agent: 175px;
+$col-remplacant: 175px;
+$col-type: 120px;
+$col-motif: 190px;
+// Juste de quoi écrire « 22-12-2026 au 01-02-2027 » d'un seul tenant.
+$col-periode: 175px;
+$col-duree: 115px;
+// Trois boutons de 28 px et deux écarts de 6 px.
 $col-actions: 120px;
 
 :host {
@@ -592,14 +603,182 @@ $col-actions: 120px;
   gap: 6px;
 }
 
+// Bouton « Détail » de la colonne Actions : même rond, teinte bleue pour le
+// distinguer des deux autres sans ajouter un deuxième gabarit de bouton.
+.btn-round-voir {
+  border-color: #dbeafe;
+  background: #eff6ff;
+
+  ::ng-deep svg {
+    color: #1d4ed8;
+  }
+
+  &:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+
+    ::ng-deep svg {
+      color: #1d4ed8;
+      transform: none;
+    }
+  }
+}
+
+
+/* Durée : pastille douce, teinte selon l'état de la demande.
+   L'aplat vert d'un `nz-tag` pesait lourd pour une donnée qu'on survole. */
+.jr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.jr-point {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+// Demande en cours : la période court encore.
+.jr-normal {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+// Période échue : la demande ne se valide plus.
+.jr-termine {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+// Pas de date de fin : rien à décompter.
+.jr-inconnu {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  font-style: italic;
+
+  .jr-point {
+    background: transparent;
+    border: 1px solid currentColor;
+  }
+}
+
+// Type d'absence : simple libellé, sans pastille. La règle `.op-type-badge` de la
+// charte partagée reste en place pour les autres écrans RH, on la neutralise ici.
+.tt-row > .ttc-type .op-type-badge {
+  padding-left: 0;
+  padding-right: 0;
+  background: transparent;
+  border-color: transparent;
+  text-transform: capitalize;
+  // Texte neutre, comme les autres colonnes : plus de bleu de pastille.
+  color: #374151;
+  font-weight: 500;
+}
+
+// Le texte et le bouton « Détail » s'empilent : côte à côte, il ne resterait
+// presque rien au motif dans une colonne de 220 px.
+.tt-row > .ttc-motif {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+}
+
+// Bouton d'ouverture de la fiche complète, visible seulement si le motif est coupé.
+.tt-voir-plus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border: 1px solid #dbeafe;
+  border-radius: 5px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+
+  &:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  }
+}
+
+// Le motif est tronqué à deux lignes ; l'infobulle `title` porte le texte entier.
+.tt-row > .ttc-motif .tt-name-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: help;
+}
+
+// Une période et une durée coupées en deux se lisent mal : jamais de retour ligne.
+.tt-row > .ttc-periode .tt-name-text,
+.tt-row > .ttc-duree,
+.tt-row > .ttc-duree * {
+  white-space: nowrap;
+}
+
+// Lignes d'une hauteur régulière, quel que soit le contenu.
+.tt-row {
+  min-height: 52px;
+}
+
+// Demande figée : le bouton reste cliquable pour garder son infobulle,
+// mais il s'efface visuellement.
+.tt-action-bloquee {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+
+  &:hover {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    box-shadow: none;
+
+    ::ng-deep svg {
+      color: #94a3b8;
+      transform: none;
+    }
+  }
+
+  &:active {
+    transform: none;
+  }
+}
+
 @media (max-width: 767px) {
-  $m-agent: 150px;
-  $m-remplacant: 150px;
-  $m-type: 120px;
-  $m-motif: 180px;
-  $m-periode: 130px;
-  $m-duree: 90px;
-  $m-actions: 110px;
+  $m-agent: 145px;
+  $m-remplacant: 145px;
+  $m-type: 105px;
+  $m-motif: 160px;
+  $m-periode: 165px;
+  $m-duree: 105px;
+  $m-actions: 115px;
 
   :host {
     --tt-min-width: #{$m-agent + $m-remplacant + $m-type + $m-motif

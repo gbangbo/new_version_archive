@@ -1,0 +1,254 @@
+<!-- Popup aligné sur celui de l'autorisation d'absence (rh/absence/add-modal) :
+     coque fi-* de /flash-infos, deux étapes, date de fin calculée.
+     Charte dans `rh/_popup-flash.scss`. -->
+<div class="fi-backdrop">
+    <div class="fi-panel fi-panel-large">
+
+        <div class="fi-header">
+            <div class="fi-header-titles">
+                <span class="fi-title">
+                    <i class="fa-regular fa-calendar-check"></i>
+                    {{ estEdition ? 'Modifier la planification' : 'Nouvelle planification d\'absence' }}
+                </span>
+            </div>
+            <button class="fi-close" type="button" (click)="closeModal()" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form class="fi-form custom-input" novalidate [formGroup]="validationForm" (ngSubmit)="submitForm()">
+
+            <!-- Deux étapes : le formulaire entier ne tenait pas sans ascenseur. -->
+            <div class="fi-steps">
+                <button type="button" class="fi-step-pill" [class.is-active]="etape === 1"
+                        [class.is-done]="etape > 1" (click)="retourEtape1()">
+                    <span class="fi-step-num">1</span> La demande
+                </button>
+                <span class="fi-step-sep"></span>
+                <button type="button" class="fi-step-pill" [class.is-active]="etape === 2"
+                        [disabled]="!etape1Valide" (click)="allerEtape2()">
+                    <span class="fi-step-num">2</span> Année &amp; période
+                </button>
+            </div>
+
+            <div class="fi-body">
+
+                <div class="fi-alert" *ngIf="errorTexte">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ errorTexte }}
+                </div>
+
+                <!-- Étape 1 — masquée, pas détruite : les select2 gardent leur état. -->
+                <div class="fi-step-bloc" [class.fi-step-bloc--off]="etape !== 1">
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="agent_en_absence">
+                            Agent en absence <span class="txt-danger">*</span>
+                        </label>
+                        <select2 [data]="dataAgentAbsent"
+                                 placeholder="Sélectionnez l'agent en absence"
+                                 id="agent_en_absence"
+                                 formControlName="agent_en_absence"
+                                 [overlay]="true"
+                                 [resettable]="true"
+                                 [minCountForSearch]="1"
+                                 [resultMaxHeight]="'300px'"
+                                 (update)="selectAgent($event)"
+                                 noResultMessage="Aucune donnée trouvée"
+                                 class="raise-input-select"
+                                 [ngClass]="{ 'is-invalid': validationForm.controls['agent_en_absence'].touched && validationForm.controls['agent_en_absence'].errors?.['required'], 'is-valid': validationForm.controls['agent_en_absence'].valid }">
+                        </select2>
+                        @if(validationForm.controls['agent_en_absence'].touched &&
+                        validationForm.controls['agent_en_absence'].errors?.['required']) {
+                        <div class="fi-erreur">Veuillez sélectionner l'agent en absence.</div>
+                        }
+                    </div>
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="remplacant_absence">
+                            Agent remplaçant <span class="txt-danger">*</span>
+                        </label>
+                        <select2 [data]="dataRemplace"
+                                 placeholder="Sélectionnez l'agent remplaçant"
+                                 id="remplacant_absence"
+                                 formControlName="remplacant_absence"
+                                 [overlay]="true"
+                                 [resettable]="true"
+                                 [minCountForSearch]="1"
+                                 [resultMaxHeight]="'300px'"
+                                 noResultMessage="Aucune donnée trouvée"
+                                 class="raise-input-select"
+                                 [ngClass]="{ 'is-invalid': validationForm.controls['remplacant_absence'].touched && validationForm.controls['remplacant_absence'].errors?.['required'], 'is-valid': validationForm.controls['remplacant_absence'].valid }">
+                        </select2>
+                        @if(validationForm.controls['remplacant_absence'].touched &&
+                        validationForm.controls['remplacant_absence'].errors?.['required']) {
+                        <div class="fi-erreur">Veuillez sélectionner l'agent remplaçant.</div>
+                        }
+                    </div>
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="type_absence">
+                            Type d'absence <span class="txt-danger">*</span>
+                        </label>
+                        <select2 [data]="dataTypeAbsence"
+                                 placeholder="Sélectionnez le type d'absence"
+                                 id="type_absence"
+                                 formControlName="type_absence"
+                                 [overlay]="true"
+                                 [resettable]="true"
+                                 [minCountForSearch]="1"
+                                 [resultMaxHeight]="'300px'"
+                                 (update)="calculerDates()"
+                                 noResultMessage="Aucune donnée trouvée"
+                                 class="raise-input-select"
+                                 [ngClass]="{ 'is-invalid': validationForm.controls['type_absence'].touched && validationForm.controls['type_absence'].errors?.['required'], 'is-valid': validationForm.controls['type_absence'].valid }">
+                        </select2>
+                        @if(validationForm.controls['type_absence'].touched &&
+                        validationForm.controls['type_absence'].errors?.['required']) {
+                        <div class="fi-erreur">Veuillez sélectionner le type d'absence.</div>
+                        }
+                    </div>
+
+                </div>
+                <!-- /Étape 1 -->
+
+                <!-- Étape 2 — année de congé, date de début, date de fin calculée. -->
+                <div class="fi-step-bloc" [class.fi-step-bloc--off]="etape !== 2">
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="absence_year_at">
+                            Année de congé <span class="txt-danger">*</span>
+                        </label>
+                        <!-- Sélecteur d'année ng-zorro : navigation par décennie. -->
+                        <nz-date-picker nzId="absence_year_at"
+                                        class="w-full"
+                                        nzMode="year"
+                                        nzFormat="yyyy"
+                                        formControlName="absence_year_at"
+                                        nzPlaceHolder="Sélectionnez l'année"
+                                        [nzAllowClear]="false"
+                                        [nzDisabledDate]="disabledAnnee"
+                                        (nzOnOpenChange)="calculerDates()"
+                                        [nzStatus]="validationForm.controls['absence_year_at'].touched && validationForm.controls['absence_year_at'].errors?.['required'] ? 'error' : ''">
+                        </nz-date-picker>
+                        <div class="fi-calc-info">
+                            <i class="fa-regular fa-circle-question"></i>
+                            Année du droit à congé sur lequel s'impute l'absence prévue — pas forcément
+                            celle de la période si elle est à cheval sur deux exercices.
+                        </div>
+                    </div>
+
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="date_start">
+                            Date de début <span class="txt-danger">*</span>
+                        </label>
+                        <nz-date-picker nzId="date_start"
+                                        class="w-full"
+                                        formControlName="date_start"
+                                        nzFormat="dd/MM/yyyy"
+                                        nzPlaceHolder="Premier jour prévu"
+                                        (nzOnOpenChange)="calculerDates()"
+                                        [nzStatus]="validationForm.controls['date_start'].touched && validationForm.controls['date_start'].errors?.['required'] ? 'error' : ''">
+                        </nz-date-picker>
+                        @if(validationForm.controls['date_start'].touched &&
+                        validationForm.controls['date_start'].errors?.['required']) {
+                        <div class="fi-erreur">Veuillez indiquer la date de début.</div>
+                        }
+                    </div>
+
+                    <!-- Mode de décompte : change la date de fin renvoyée par le serveur. -->
+                    <div class="fi-field fi-toggle-row">
+                        <div class="fi-toggle-texte">
+                            <span class="fi-toggle-titre">Calculer en jours ouvrés</span>
+                            <small class="fi-toggle-aide">
+                                Désactivez pour un décompte en jours calendaires (week-ends et jours fériés compris).
+                            </small>
+                        </div>
+                        <nz-switch formControlName="jour_ouvrable"></nz-switch>
+                    </div>
+
+                    <!-- Date calculée par `auth/:calcul-date-fin-conge`, non saisissable. -->
+                    <div class="fi-field position-relative">
+                        <label class="form-label" for="date_end">
+                            Date de fin
+                            <span class="fi-calc-tag" *ngIf="!calculLoading">calculée</span>
+                            <span class="fi-calc-tag fi-calc-tag--busy" *ngIf="calculLoading">
+                                <i class="fa-solid fa-circle-notch fa-spin"></i> calcul en cours…
+                            </span>
+                        </label>
+                        <nz-date-picker nzId="date_end"
+                                        class="w-full"
+                                        formControlName="date_end"
+                                        nzFormat="dd/MM/yyyy"
+                                        nzDisabled
+                                        nzPlaceHolder="Choisissez le type d'absence et la date de début">
+                        </nz-date-picker>
+
+                        <!-- Ce que le serveur a réellement appliqué (durée + mode de décompte). -->
+                        <div class="fi-calc-resume" *ngIf="calculResume">
+                            <i class="fa-regular fa-circle-check"></i> {{ calculResume }}
+                        </div>
+                        <div class="fi-calc-resume" *ngIf="!calculResume && dureeTexte">
+                            <i class="fa-regular fa-circle-check"></i> {{ dureeTexte }}
+                        </div>
+
+                        @if(validationForm.errors?.['dateInvalide']) {
+                        <div class="fi-erreur">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            La date de fin ne peut pas être antérieure à la date de début.
+                        </div>
+                        }
+                    </div>
+
+                    <div class="fi-erreur" *ngIf="calculErreur">
+                        <i class="fa-solid fa-triangle-exclamation"></i> {{ calculErreur }}
+                    </div>
+                    <div class="fi-calc-info" *ngIf="!calculErreur && calculInfo">
+                        <i class="fa-regular fa-circle-question"></i> {{ calculInfo }}
+                    </div>
+
+                    <!-- Statut : il n'est pas saisi ici. `statut_absence` passe à 1
+                         quand la planification est reportée dans les absences, depuis
+                         la liste. -->
+                    @if (consommee) {
+                    <div class="fi-note fi-note-ok">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span>
+                            Cette planification a déjà été reportée dans les absences.
+                            La modifier ici ne changera pas l'absence déjà créée.
+                        </span>
+                    </div>
+                    } @else {
+                    <div class="fi-note">
+                        <i class="fa-regular fa-circle-question"></i>
+                        <span>
+                            Tant qu'elle n'est pas reportée, cette période reste prévisionnelle.
+                            Le report dans les absences se fait depuis la liste, en une seule fois.
+                        </span>
+                    </div>
+                    }
+
+                </div>
+                <!-- /Étape 2 -->
+
+            </div>
+
+            <div class="fi-footer">
+                @if (etape === 1) {
+                <button class="fi-btn fi-btn-cancel" type="button" (click)="closeModal()">Annuler</button>
+                <button class="fi-btn fi-btn-confirm" type="button" (click)="allerEtape2()">
+                    Suivant <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                } @else {
+                <button class="fi-btn fi-btn-cancel" type="button" (click)="retourEtape1()">
+                    <i class="fa-solid fa-arrow-left"></i> Retour
+                </button>
+                <button class="fi-btn fi-btn-confirm" type="submit" [disabled]="isloading">
+                    <i class="fa-solid" [ngClass]="isloading ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                    {{ isloading ? 'Enregistrement…' : (estEdition ? 'Modifier' : 'Créer') }}
+                </button>
+                }
+            </div>
+        </form>
+
+    </div>
+</div>

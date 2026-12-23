@@ -143,12 +143,19 @@
                                     </span>
 
                                     <div class="tt-pager" *ngIf="total">
-                                        <select class="tt-pager-taille"
-                                                [ngModel]="pageSize"
-                                                (ngModelChange)="changerTaille($event)"
-                                                title="Lignes par page">
-                                            <option *ngFor="let t of taillesPage" [ngValue]="t">{{ t }} / page</option>
-                                        </select>
+                                        <!-- `nz-select` plutôt que le `<select>` natif : la liste
+                                             déroulante native n'est pas stylable et jurait avec le reste. -->
+                                        <nz-select class="tt-pager-select"
+                                                   [ngModel]="pageSize"
+                                                   (ngModelChange)="changerTaille($event)"
+                                                   nzSize="small"
+                                                   [nzDropdownMatchSelectWidth]="false"
+                                                   nzDropdownClassName="tt-pager-dropdown"
+                                                   title="Lignes par page">
+                                            <nz-option *ngFor="let t of taillesPage"
+                                                       [nzValue]="t"
+                                                       [nzLabel]="t + ' / page'"></nz-option>
+                                        </nz-select>
 
                                         <button class="tt-pager-btn" type="button"
                                                 [disabled]="pageIndex <= 1"

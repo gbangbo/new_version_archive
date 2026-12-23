@@ -665,10 +665,10 @@
 // qui etaient tronquees a 160px. La colonne Titre est en flex:1, elle cede.
 $col-name: 260px;              // largeur mini de la colonne « Titre »
 $col-path: 260px;
-$col-rang: 70px;
+$col-rang: 92px;               // le nombre, plus les deux fleches de reordonnancement
 $col-auth: 120px;
 $col-actions: 100px;           // 2 boutons de 28px + marge + padding
-$tt-min-width: 810px;          // somme des colonnes -> déclenche le scroll horizontal
+$tt-min-width: 832px;          // somme des colonnes -> déclenche le scroll horizontal
 
 .tree-table-wrap {
   display: flex;
@@ -810,7 +810,77 @@ $tt-min-width: 810px;          // somme des colonnes -> déclenche le scroll hor
   font-size: 12px;
   color: #64748B;
   justify-content: center;
+  gap: 6px;
   border-right: 1px solid #F1F5F9;
+}
+
+// ── Réordonnancement rapide ────────────────────────────────────────────
+// Deux chevrons empilés contre le rang : c'est là qu'on lit l'ordre, c'est
+// là qu'on doit pouvoir le changer, sans encombrer la colonne Actions.
+.rang-valeur {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.rang-ordre {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+// Visibles au survol de la ligne, et toujours au doigt (pas de survol).
+.tt-row:hover .rang-ordre {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .rang-ordre { opacity: 1; }
+}
+
+.rang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 13px;
+  padding: 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 4px;
+  background: #fff;
+  color: #64748B;
+  font-size: 8px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1D4ED8;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+// Témoin d'attente : le déplacement est une suite d'appels au serveur.
+.rang-spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(71, 85, 105, 0.25);
+  border-top-color: #475569;
+  border-radius: 50%;
+  animation: rang-spin 0.7s linear infinite;
+}
+
+@keyframes rang-spin {
+  to { transform: rotate(360deg); }
 }
 
 .ttc-auth {
@@ -1027,7 +1097,7 @@ $tt-min-width: 810px;          // somme des colonnes -> déclenche le scroll hor
 @media (max-width: 767px) {
   $m-name: 150px;
   $m-path: 150px;
-  $m-rang: 48px;
+  $m-rang: 70px;                 // le nombre, plus les deux fleches
   $m-auth: 74px;
   $m-actions: 88px;
   $m-min-width: $m-name + $m-path + $m-rang + $m-auth + $m-actions;

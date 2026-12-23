@@ -51,6 +51,23 @@
 <!--                            <span class="section-num">1</span>-->
 <!--                            <i class="fa-solid fa-circle-info"></i>-->
                             <span class="section-titre">Informations générales</span>
+                            <!-- Capture depuis l'aperçu : le rappel suit le champ armé,
+                                 ici comme dans les métadonnées. -->
+                            <span class="capture-hint" *ngIf="captureCible?.controle"
+                                  [class.capture-hint-zone]="captureZoneActive">
+                                <i class="fa-solid"
+                                   [class.fa-hand-pointer]="!captureZoneActive"
+                                   [class.fa-vector-square]="captureZoneActive"></i>
+                                <ng-container *ngIf="!captureZoneActive">
+                                    Sélectionnez dans le PDF &rarr; {{ libelleCapture }}
+                                </ng-container>
+                                <ng-container *ngIf="captureZoneActive">
+                                    Tracez une zone sur le PDF &rarr; {{ libelleCapture }}
+                                </ng-container>
+                                <button type="button" class="capture-hint-off"
+                                        title="Désactiver la capture"
+                                        (click)="desarmerCapture($event)">&times;</button>
+                            </span>
                         </div>
                         <div class="grid grid-cols-12 gap-x-4 gap-y-4 form-section-body">
 
@@ -243,89 +260,6 @@
                                 </button>
                             </div>
 
-                            <!-- Propriétaires du document (accordéon) -->
-                            <div class="col-span-12 mt-2">
-                                <div class="assign-accordion"
-                                     [class.active]="assignProprietaires"
-                                     [class.open]="assignProprietaires && !proprietairesCollapsed">
-                                    <div class="assign-acc-header"
-                                         [class.active]="assignProprietaires"
-                                         role="button" tabindex="0"
-                                         (click)="onAssignHeader()"
-                                         (keydown.enter)="onAssignHeader()" (keydown.space)="onAssignHeader()">
-                                        <span class="toggle-track"
-                                              role="switch" [attr.aria-checked]="assignProprietaires"
-                                              title="Activer / désactiver"
-                                              (click)="onAssignDot($event)"><span class="toggle-knob"></span></span>
-<!--                                        <i class="fa-solid fa-users toggle-ico"></i>-->
-                                        <span class="toggle-label">Attribuer le document à des utilisateurs</span>
-                                        <span class="assign-acc-toggle" *ngIf="assignProprietaires"
-                                              [attr.aria-label]="proprietairesCollapsed ? 'Déplier' : 'Replier'">
-                                            <i class="fa-solid fa-chevron-down"
-                                               [class.assign-acc-chevron-open]="!proprietairesCollapsed" style="font-size: 10px;"></i>
-                                        </span>
-                                    </div>
-
-                                    <div class="assign-acc-body" *ngIf="assignProprietaires && !proprietairesCollapsed">
-                                        <div class="position-relative">
-                                            <label class="form-label" for="datasociete">
-                                                Société
-                                            </label>
-                                            <nz-select id="datasociete"
-                                                       style="width: 100%"
-                                                       nzShowSearch
-                                                       nzAllowClear
-                                                       nzPlaceHolder="Sélectionnez une société"
-                                                       [nzLoading]="loadingSocietes"
-                                                       [nzDropdownStyle]="{ 'max-height': '300px', 'overflow': 'auto' }"
-                                                       [ngModel]="selectedSociete"
-                                                       (ngModelChange)="onSocieteChange($event)"
-                                                       [ngModelOptions]="{standalone: true}">
-                                                <nz-option *ngFor="let societe of dataSocietes"
-                                                           [nzLabel]="societe.label"
-                                                           [nzValue]="societe.value"></nz-option>
-                                            </nz-select>
-                                            <div class="select-loader" *ngIf="loadingSocietes">
-                                                <i class="fas fa-spin fa-circle-notch"></i>
-                                            </div>
-                                        </div>
-
-                                        <div class="position-relative">
-                                            <label class="form-label" for="dataproprietaire">
-                                                Utilisateurs propriétaires
-                                            </label>
-                                            <nz-select id="dataproprietaire"
-                                                       class="proprietaire-select"
-                                                       style="width: 100%"
-                                                       nzMode="multiple"
-                                                       nzShowSearch
-                                                       [nzMaxTagCount]="2"
-                                                       [nzDisabled]="!selectedSociete"
-                                                       [nzPlaceHolder]="selectedSociete ? 'Sélectionnez les utilisateurs' : 'Sélectionnez d’abord une société'"
-                                                       [nzLoading]="loadingComptes"
-                                                       [nzDropdownStyle]="{ 'max-height': '300px', 'overflow': 'auto' }"
-                                                       [(ngModel)]="selectedProprietaires"
-                                                       [ngModelOptions]="{standalone: true}">
-                                                <nz-option *ngFor="let compte of dataComptes"
-                                                           [nzLabel]="compte.label"
-                                                           [nzValue]="compte.value"></nz-option>
-                                            </nz-select>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Courriers uniquement : le document attend-il une reponse ? -->
-                            <div class="col-span-12 mt-2" *ngIf="estCourrier">
-                                <button type="button" class="toggle-row"
-                                        [class.active]="validationForm.get('reponse_docs')?.value"
-                                        role="switch" [attr.aria-checked]="validationForm.get('reponse_docs')?.value"
-                                        (click)="validationForm.patchValue({reponse_docs: !validationForm.value.reponse_docs})">
-                                    <span class="toggle-track"><span class="toggle-knob"></span></span>
-                                    <span class="toggle-label">Ce document attend-il une réponse ?</span>
-                                </button>
-                            </div>
-
                             <div class="field-half">
                                 <label class="form-label" for="idcategories">Série
                                     <span class="txt-danger">*</span>
@@ -395,6 +329,8 @@
                                     <input class="form-control code-text-input" id="code_docs" type="text"
                                            placeholder="Entrez le Numéro du document"
                                            formControlName="code_docs"
+                                           (focus)="armerCaptureChamp('code_docs')"
+                                           [class.champ-capture-actif]="estArme('code_docs')"
                                            [ngClass]="{
                                                'is-invalid': validationForm.controls['code_docs'].touched && validationForm.controls['code_docs'].errors?.['required'],
                                                'is-valid':   validationForm.controls['code_docs'].valid,
@@ -436,6 +372,8 @@
                                         autocomplete="off"
                                         placeholder="jj/mm/aaaa ou jj-mm-aaaa"
                                         [value]="dateInputDisplay"
+                                        (focus)="armerCaptureChamp('date_docs')"
+                                        [class.champ-capture-actif]="estArme('date_docs')"
                                         (blur)="parseDateInput(dateInput.value)"
                                         [ngClass]="{
                                             'is-invalid': validationForm.controls['date_docs'].touched && validationForm.controls['date_docs'].errors?.['required'],
@@ -464,6 +402,8 @@
                                 </label>
                                 <input class="form-control" id="lib_docs" type="text"
                                        placeholder="Entrez l'objet du document" formControlName="lib_docs"
+                                       (focus)="armerCaptureChamp('lib_docs')"
+                                       [class.champ-capture-actif]="estArme('lib_docs')"
                                        [ngClass]="{ 'is-invalid' : validationForm.controls['lib_docs'].touched &&  validationForm.controls['lib_docs'].errors?.['required'] , 'is-valid' : validationForm.controls['lib_docs'].valid}">
                                 @if(validationForm.controls['lib_docs'].valid) {
                                 <!--<div class="valid-feedback">Looks's Good!</div>-->
@@ -477,13 +417,16 @@
                         </div>
                     </div>
 
-                    <!-- Section : Métadonnées (dynamique) -->
-                    <div class="form-section" *ngIf="ligneTypeOfDoc?.dataPro?.length">
+                    <!-- Section : Métadonnées (dynamique)
+                         Dès qu'un type est choisi : ses propriétés, les champs
+                         de courrier s'il en est un, et l'attribution du document.
+                         Un type sans propriété affiche donc quand même la section. -->
+                    <div class="form-section" *ngIf="typeChoisi">
                         <div class="form-section-label">
 <!--                            <span class="section-num">2</span>-->
                             <i class="fa-solid fa-list-ul"></i>
                             <span class="section-titre">Métadonnées</span>
-                            <span class="capture-hint" *ngIf="captureCible"
+                            <span class="capture-hint" *ngIf="captureCible && !captureCible.controle"
                                   [class.capture-hint-zone]="captureZoneActive">
                                 <i class="fa-solid"
                                    [class.fa-hand-pointer]="!captureZoneActive"
@@ -501,6 +444,51 @@
 <!--                            <nz-tag class="type-badge" [nzColor]="'rgba(115, 102, 255, 0.1)'">{{ ligneTypeOfDoc?.libelle_type_docs }}</nz-tag>-->
                         </div>
                         <div class="grid grid-cols-12 gap-x-4 gap-y-4 form-section-body">
+
+                            <!-- Courriers uniquement : qui a envoyé ce courrier.
+                                 Référentiel de /records-management/expediteur. -->
+                            <div class="field-half position-relative" *ngIf="estCourrier">
+                                <label class="form-label" for="expediteur_docs">
+                                    Expéditeur du courrier <span class="txt-danger">*</span>
+                                </label>
+                                <select2
+                                        [data]="dataExpediteurs"
+                                        placeholder="Sélectionnez l'expéditeur"
+                                        id="expediteur_docs"
+                                        formControlName="expediteur_docs"
+                                        [overlay]="true"
+                                        [resettable]="true"
+                                        [listPosition]="'below'"
+                                        [minCountForSearch]="1"
+                                        [resultMaxHeight]="'300px'"
+                                        noResultMessage="Aucun expéditeur enregistré"
+                                        class="raise-input-select"
+                                        [ngClass]="{
+                                  'is-invalid': validationForm.controls['expediteur_docs'].touched && validationForm.controls['expediteur_docs'].errors?.['required'],
+                                  'is-valid':   validationForm.controls['expediteur_docs'].valid && validationForm.value.expediteur_docs
+                                }">
+                                </select2>
+                                <div class="select-loader" *ngIf="loadingExpediteur">
+                                    <i class="fas fa-spin fa-circle-notch"></i>
+                                </div>
+                                @if(validationForm.controls['expediteur_docs'].touched &&
+                                validationForm.controls['expediteur_docs'].errors?.['required']) {
+                                <div class="invalid-feedback">Veuillez sélectionner l'expéditeur du courrier.</div>
+                                }
+                            </div>
+
+                            <!-- Courriers uniquement : le document attend-il une reponse ? -->
+                            <div class="field-half" *ngIf="estCourrier">
+                                <label class="form-label">Réponse attendue</label>
+                                <button type="button" class="toggle-row"
+                                        [class.active]="validationForm.get('reponse_docs')?.value"
+                                        role="switch" [attr.aria-checked]="validationForm.get('reponse_docs')?.value"
+                                        (click)="validationForm.patchValue({reponse_docs: !validationForm.value.reponse_docs})">
+                                    <span class="toggle-track"><span class="toggle-knob"></span></span>
+                                    <span class="toggle-label">Ce document attend-il une réponse ?</span>
+                                </button>
+                            </div>
+
                             <ng-container *ngFor="let item of ligneTypeOfDoc?.dataPro">
 
                                 <!-- Champ date   <span class="txt-danger">*</span>-->
@@ -556,11 +544,83 @@
                                 }
 
                             </ng-container>
+
+                            <!-- Propriétaires du document (accordéon) -->
+                            <div class="assign-bloc col-span-12">
+                                <div class="assign-accordion"
+                                     [class.active]="assignProprietaires"
+                                     [class.open]="assignProprietaires && !proprietairesCollapsed">
+                                    <div class="assign-acc-header"
+                                         [class.active]="assignProprietaires"
+                                         role="button" tabindex="0"
+                                         (click)="onAssignHeader()"
+                                         (keydown.enter)="onAssignHeader()" (keydown.space)="onAssignHeader()">
+                                        <span class="toggle-track"
+                                              role="switch" [attr.aria-checked]="assignProprietaires"
+                                              title="Activer / désactiver"
+                                              (click)="onAssignDot($event)"><span class="toggle-knob"></span></span>
+        <!--                                        <i class="fa-solid fa-users toggle-ico"></i>-->
+                                        <span class="toggle-label">Attribuer le document à des utilisateurs</span>
+                                        <span class="assign-acc-toggle" *ngIf="assignProprietaires"
+                                              [attr.aria-label]="proprietairesCollapsed ? 'Déplier' : 'Replier'">
+                                            <i class="fa-solid fa-chevron-down"
+                                               [class.assign-acc-chevron-open]="!proprietairesCollapsed" style="font-size: 10px;"></i>
+                                        </span>
+                                    </div>
+
+                                    <div class="assign-acc-body" *ngIf="assignProprietaires && !proprietairesCollapsed">
+                                        <div class="position-relative">
+                                            <label class="form-label" for="datasociete">
+                                                Société
+                                            </label>
+                                            <nz-select id="datasociete"
+                                                       style="width: 100%"
+                                                       nzShowSearch
+                                                       nzAllowClear
+                                                       nzPlaceHolder="Sélectionnez une société"
+                                                       [nzLoading]="loadingSocietes"
+                                                       [nzDropdownStyle]="{ 'max-height': '300px', 'overflow': 'auto' }"
+                                                       [ngModel]="selectedSociete"
+                                                       (ngModelChange)="onSocieteChange($event)"
+                                                       [ngModelOptions]="{standalone: true}">
+                                                <nz-option *ngFor="let societe of dataSocietes"
+                                                           [nzLabel]="societe.label"
+                                                           [nzValue]="societe.value"></nz-option>
+                                            </nz-select>
+                                            <div class="select-loader" *ngIf="loadingSocietes">
+                                                <i class="fas fa-spin fa-circle-notch"></i>
+                                            </div>
+                                        </div>
+
+                                        <div class="position-relative">
+                                            <label class="form-label" for="dataproprietaire">
+                                                Utilisateurs propriétaires
+                                            </label>
+                                            <nz-select id="dataproprietaire"
+                                                       class="proprietaire-select"
+                                                       style="width: 100%"
+                                                       nzMode="multiple"
+                                                       nzShowSearch
+                                                       [nzMaxTagCount]="2"
+                                                       [nzDisabled]="!selectedSociete"
+                                                       [nzPlaceHolder]="selectedSociete ? 'Sélectionnez les utilisateurs' : 'Sélectionnez d’abord une société'"
+                                                       [nzLoading]="loadingComptes"
+                                                       [nzDropdownStyle]="{ 'max-height': '300px', 'overflow': 'auto' }"
+                                                       [(ngModel)]="selectedProprietaires"
+                                                       [ngModelOptions]="{standalone: true}">
+                                                <nz-option *ngFor="let compte of dataComptes"
+                                                           [nzLabel]="compte.label"
+                                                           [nzValue]="compte.value"></nz-option>
+                                            </nz-select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     <!-- État vide: aucun type sélectionné -->
-                    <div class="form-empty-meta mt-10" *ngIf="!ligneTypeOfDoc?.dataPro?.length">
+                    <div class="form-empty-meta mt-10" *ngIf="!typeChoisi">
                         <i class="fa-regular fa-rectangle-list"></i>
                         <span>Sélectionnez un type de document pour afficher les champs spécifiques</span>
                     </div>

@@ -4,6 +4,7 @@ import {SiteRayonBoiteComponent} from "./site-rayon-boite/site-rayon-boite.compo
 import {ConsignePrioriteComponent} from "./consigne-priorite/consigne-priorite.component";
 import {PlanDeClassementComponent} from "./plan-de-classement/plan-de-classement.component";
 import {CategorieComponent} from "./categorie/categorie.component";
+import {ExpediteurComponent} from "./expediteur/expediteur.component";
 
 
 export const configuration: Routes = [
@@ -52,6 +53,14 @@ export const configuration: Routes = [
         data: {
             title: 'Série',
             breadcrumb: 'Série'
+        }
+    },
+    {
+        path: 'expediteur',
+        component: ExpediteurComponent,
+        data: {
+            title: 'Expéditeurs des courriers',
+            breadcrumb: 'Expéditeurs des courriers'
         }
     }
 ]

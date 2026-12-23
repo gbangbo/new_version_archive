@@ -49,6 +49,15 @@ export class SignatureAtelierComponent implements AfterViewInit, OnChanges, OnDe
      */
     @Input() monSignataire = '';
 
+    /**
+     * Page à afficher, imposée par l'écran appelant. Sert à conduire la
+     * personne qui clôture vers les pages qu'elle doit vérifier.
+     */
+    @Input() set pageDemandee(numero: number | null) {
+        if (!numero || numero === this.page) return;
+        this.allerA(numero);
+    }
+
     @Output() dossierModifie = new EventEmitter<void>();
     @Output() placeChoisie = new EventEmitter<EmplacementSignature>();
 
@@ -211,25 +220,49 @@ export class SignatureAtelierComponent implements AfterViewInit, OnChanges, OnDe
         return couleurSignataire(qui?.rang || 1);
     }
 
-    /** Déjà remplie ? Une place signée ne se déplace plus et ne se reclique pas. */
+    /**
+     * Déjà remplie ? Une place signée ne se déplace plus et ne se reclique pas.
+     *
+     * Le **statut** compte autant que le tracé : le dossier écrit dans le PDF
+     * est allégé des tracés (ils sont déjà dessinés dans la page). En
+     * rouvrant le document, s'en tenir à `trace` rendrait une place signée
+     * à nouveau cliquable, et son étiquette viendrait se poser par-dessus la
+     * signature incrustée.
+     */
     remplie(emplacement: EmplacementSignature): boolean {
         const qui = this.signataireDe(emplacement);
         if (!qui) return false;
+        if (qui.statut === 'SIGNE') return true;
         return emplacement.type === 'PARAPHE'
-            ? !!(qui.traceParaphe || qui.trace)
+            ? !!(qui.traceParaphe || qui.trace) || qui.statut === 'PARAPHE'
             : !!qui.trace;
+    }
+
+    /**
+     * Place remplie dont le tracé n'est plus en mémoire : il est incrusté dans
+     * la page, sous le cadre. Le cadre doit alors s'effacer devant lui.
+     */
+    incrustee(emplacement: EmplacementSignature): boolean {
+        return this.remplie(emplacement) && !this.traceDe(emplacement);
     }
 
     aMoi(emplacement: EmplacementSignature): boolean {
         return !!this.monSignataire && emplacement.signataire === this.monSignataire;
     }
 
+    /**
+     * Les cadres sont posés en POURCENTAGE de la feuille, jamais en pixels.
+     *
+     * La toile est rendue à la résolution de la page, mais la feuille peut
+     * être rétrécie par la CSS pour tenir dans la fenêtre : des pixels
+     * calculés sur la taille du rendu décaleraient alors toutes les places.
+     */
     styleDe(emplacement: EmplacementSignature): Record<string, string> {
         return {
-            left: (emplacement.x * this.largeurRendue) + 'px',
-            top: (emplacement.y * this.hauteurRendue) + 'px',
-            width: (emplacement.largeur * this.largeurRendue) + 'px',
-            height: (emplacement.hauteur * this.hauteurRendue) + 'px',
+            left: (emplacement.x * 100) + '%',
+            top: (emplacement.y * 100) + '%',
+            width: (emplacement.largeur * 100) + '%',
+            height: (emplacement.hauteur * 100) + '%',
             'border-color': this.couleurDe(emplacement),
         };
     }
@@ -258,6 +291,9 @@ export class SignatureAtelierComponent implements AfterViewInit, OnChanges, OnDe
         geste: 'deplacer' | 'redimensionner'
     ): void {
         if (this.mode !== 'placement') return;
+        // Une place déjà remplie ne bouge plus : son tracé est incrusté dans
+        // le PDF, et le déplacer laisserait l'image derrière lui.
+        if (this.remplie(emplacement)) return;
         evenement.preventDefault();
         evenement.stopPropagation();
 
@@ -274,11 +310,19 @@ export class SignatureAtelierComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     poursuivreGeste(evenement: PointerEvent): void {
-        if (!this.saisie || !this.largeurRendue || !this.hauteurRendue) return;
+        if (!this.saisie) return;
+
+        // Taille RÉELLEMENT affichée de la feuille : elle diffère de celle du
+        // rendu dès que la CSS la rétrécit pour la faire tenir à l'écran.
+        const feuille = this.toileRef?.nativeElement;
+        const largeur = feuille?.clientWidth || this.largeurRendue;
+        const hauteur = feuille?.clientHeight || this.hauteurRendue;
+        if (!largeur || !hauteur) return;
+
         evenement.preventDefault();
 
-        const dx = (evenement.clientX - this.saisie.departX) / this.largeurRendue;
-        const dy = (evenement.clientY - this.saisie.departY) / this.hauteurRendue;
+        const dx = (evenement.clientX - this.saisie.departX) / largeur;
+        const dy = (evenement.clientY - this.saisie.departY) / hauteur;
         const e = this.saisie.emplacement;
 
         if (this.saisie.geste === 'deplacer') {

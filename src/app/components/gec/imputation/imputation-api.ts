@@ -410,7 +410,13 @@ export function versFichier(f: any): ImputationFichier {
     const url = f?.fichier || pd?.url_file_piece || '';
 
     return {
-        id: f?.id !== undefined && f?.id !== null ? String(f.id) : '',
+        // Les pieces du document portent `id`. Les fichiers deposes dans un
+        // message, eux, ne portent parfois que `uid` : sans ce repli, `id`
+        // restait vide et l'edition sur le poste etait refusee par l'extension
+        // avant tout appel (« Parametres manquants: id et url »). Meme
+        // precaution que `versMessage()` ci-dessous.
+        id: f?.id !== undefined && f?.id !== null ? String(f.id)
+            : (f?.uid !== undefined && f?.uid !== null ? String(f.uid) : ''),
         nom,
         // Les pièces du document portent un nom lisible SANS extension : elle
         // n'est alors disponible que dans l'URL, avant ses paramètres de

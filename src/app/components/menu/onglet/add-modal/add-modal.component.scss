@@ -177,6 +177,13 @@
   &.invalid { border-color: #EF4444; }
 }
 
+// Le rang tient en deux ou trois chiffres : un champ pleine largeur donnerait
+// à croire qu'on y écrit autre chose qu'un nombre.
+.mp-input-rang {
+  width: 110px;
+  font-variant-numeric: tabular-nums;
+}
+
 // nz-select aligné sur .mp-input : sans ça le thème d'ng-zorro impose sa
 // propre hauteur et sa propre bordure, et les champs ne se ressemblent plus.
 :host ::ng-deep .mp-select {

@@ -457,6 +457,8 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         sendmail: new FormControl<boolean>(false),
         // Courriers uniquement : le document appelle-t-il une reponse ?
         reponse_docs: new FormControl<boolean>(false),
+        // Courriers uniquement : qui a envoye ce courrier (uid d'expediteur).
+        expediteur_docs: new FormControl(''),
         idcategories: new FormControl('',),
     })
     isSaving: boolean = false;
@@ -464,6 +466,8 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
     isEdit: boolean = false;   // mode modification d'un document existant
     loadingType: boolean = false;
     loadingService: boolean = false;
+    loadingExpediteur: boolean = false;
+    dataExpediteurs: any[] = [];
     isGeneratingCode: boolean = false;
     loadingBoite: boolean = false;
     dataServices: any;
@@ -526,6 +530,7 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         //  this.showTypeDoc(this.users?.datasociete?.uid, '');
         this.showOrganigramme(this.users?.datasociete?.uid, '');
         this.showSites(this.users?.datasociete?.uid, '');
+        this.showExpediteurs(this.users?.datasociete?.uid);
         // La promesse est conservée : la modification doit attendre que la liste
         // des séries soit là avant d'y poser la valeur du document.
         this.seriesPretes = this.showSerie('', '', '');
@@ -603,7 +608,9 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             date_docs: this.parseDateDoc(doc?.date_docs || doc?.date_document),
             publishe: this.statutToCode(this.documentStatus),
             reponse_docs: !!doc?.reponse_docs,
+            expediteur_docs: this.uidExpediteur(doc),
         });
+        this.majExpediteurRequis();
 
         // Emplacement physique (site → rayon → boîte)
         await this.hydrateEmplacement(doc);
@@ -1800,6 +1807,27 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         this.captureCible = item;
     }
 
+    /* Les trois champs d'en-tete ne sont pas des proprietes dynamiques : ils
+       vivent dans le formulaire. Chacun est represente ici par une cible de
+       capture stable (meme objet a chaque fois : l'identite sert a marquer le
+       champ arme dans le gabarit), qui porte le nom de son controle. */
+    readonly ciblesFixes: { [nom: string]: any } = {
+        code_docs: {lib_proprietes_docs: 'Numéro du document', type_proprietes_docs: 'text', controle: 'code_docs'},
+        date_docs: {lib_proprietes_docs: 'Date du document', type_proprietes_docs: 'date', controle: 'date_docs'},
+        lib_docs: {lib_proprietes_docs: 'Objet du document', type_proprietes_docs: 'text', controle: 'lib_docs'},
+    };
+
+    /* Arme l'un des trois champs fixes (au focus, comme les metadonnees). */
+    armerCaptureChamp(nom: string): void {
+        const cible = this.ciblesFixes[nom];
+        if (cible) this.captureCible = cible;
+    }
+
+    /* Ce champ fixe est-il celui qui recevra la prochaine selection ? */
+    estArme(nom: string): boolean {
+        return this.captureCible?.controle === nom;
+    }
+
     /* Désarme : les sélections dans l'aperçu redeviennent sans effet. */
     desarmerCapture(event?: Event): void {
         event?.stopPropagation();
@@ -1842,6 +1870,12 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         const texte = (brut || '').replace(/\s+/g, ' ').trim();
         if (!texte) return;
 
+        // Champ d'en-tete : la valeur vit dans le formulaire, pas dans l'item.
+        if (item.controle) {
+            this.injecterDansControle(item.controle, texte);
+            return;
+        }
+
         const actuel = (item.value_proprietes_docs ?? '').toString();
 
         if (item.type_proprietes_docs === 'number') {
@@ -1854,6 +1888,84 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         }
 
         this.cdr.detectChanges();
+    }
+
+    /* Ecrit le fragment capture dans l'un des trois champs d'en-tete. Comme
+       pour les metadonnees, le contenu existant n'est pas ecrase : il est
+       complete. La date fait exception — elle ne se compose pas : le fragment
+       doit se lire comme une date, sinon rien n'est ecrit et l'utilisateur est
+       prevenu. */
+    private injecterDansControle(nom: string, texte: string): void {
+        const champ = this.validationForm.get(nom);
+        if (!champ) return;
+
+        if (nom === 'date_docs') {
+            const date = this.dateDepuisTexte(texte);
+            if (!date) {
+                this.toast.info(
+                    `« ${texte} » ne se lit pas comme une date.`,
+                    'Date non reconnue'
+                );
+                return;
+            }
+            champ.setValue(date);
+            this.dateInputDisplay = moment(date).format('DD/MM/YYYY');
+            champ.markAsTouched();
+            this.cdr.detectChanges();
+            return;
+        }
+
+        const actuel = `${champ.value ?? ''}`;
+        champ.setValue(actuel ? `${actuel} ${texte}` : texte);
+        champ.markAsTouched();
+        this.cdr.detectChanges();
+    }
+
+    /* Mois ecrits en toutes lettres : accents retires, pour comparer sans
+       dependre de la locale de moment (la charger changerait la langue des
+       dates partout dans l'application). */
+    private static readonly MOIS_FR: { [nom: string]: string } = {
+        janvier: '01', fevrier: '02', mars: '03', avril: '04', mai: '05', juin: '06',
+        juillet: '07', aout: '08', septembre: '09', octobre: '10', novembre: '11',
+        decembre: '12', janv: '01', fev: '02', avr: '04', juil: '07', sept: '09',
+        oct: '10', nov: '11', dec: '12',
+    };
+
+    /* Lit une date dans un fragment de PDF : 12/03/2026, 12-3-26, 2026-03-12,
+       « 12 mars 2026 », « le 1er avril 2026 »… La date peut etre noyee dans une
+       phrase : seul le motif est retenu. */
+    private dateDepuisTexte(texte: string): Date | null {
+        const brut = (texte || '')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase().replace(/\s+/g, ' ').trim();
+        if (!brut) return null;
+
+        // ISO : 2026-03-12
+        const iso = brut.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (iso) {
+            const m = moment(`${iso[3]}/${iso[2]}/${iso[1]}`, 'D/M/YYYY', true);
+            if (m.isValid()) return m.toDate();
+        }
+
+        // Jour, mois (chiffres ou lettres), annee
+        const trouve = brut.match(/(\d{1,2})\s*(?:er)?[\/\-. ]\s*([a-z]+|\d{1,2})[\/\-. ]\s*(\d{2,4})/);
+        if (!trouve) return null;
+
+        const jour = trouve[1];
+        const annee = trouve[3];
+        let mois = trouve[2];
+        if (/^\d+$/.test(mois)) {
+            mois = mois.padStart(2, '0');
+        } else {
+            const connu = CreerUnDocumentComponent.MOIS_FR[mois]
+                || CreerUnDocumentComponent.MOIS_FR[mois.slice(0, 4)]
+                || CreerUnDocumentComponent.MOIS_FR[mois.slice(0, 3)];
+            if (!connu) return null;
+            mois = connu;
+        }
+
+        const m = moment(`${jour}/${mois}/${annee}`, annee.length === 2 ? 'D/M/YY' : 'D/M/YYYY', true);
+        return m.isValid() ? m.toDate() : null;
     }
 
     // ── Capture par zone sur un PDF scanné (OCR local) ──────────
@@ -2441,6 +2553,83 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
 
     }
 
+    /**
+     * Referentiel des expediteurs de courrier
+     * (/records-management/expediteur). Il n'est utile que pour un type de
+     * document marque `is_courriers`, mais il est charge d'emblee : le type
+     * peut etre choisi avant que la liste ne soit revenue.
+     */
+    showExpediteurs(idsociete: string = '') {
+        this.dataExpediteurs = [];
+        this.loadingExpediteur = true;
+        return this.httService.getData(
+            `${environment.api_url}api/:expediteur-save?idsociete=${idsociete}&idexpediteur=`,
+            false,
+            this.users?.access_token || ''
+        ).toPromise()
+            .then((res: any) => {
+                this.loadingExpediteur = false;
+                console.log("expediteur-save ===", res?.body);
+                if (res?.body?.status || res?.body?.success) {
+                    // La liste peut arriver a la racine de `data`, dans `data.data`,
+                    // ou seule quand il n'y a qu'un expediteur.
+                    const brut = res.body.data;
+                    const liste = Array.isArray(brut) ? brut
+                        : (Array.isArray(brut?.data) ? brut.data : (brut ? [brut] : []));
+                    this.dataExpediteurs = liste
+                        .map((e: any) => ({
+                            label: e?.nom_expediteur || e?.nom || e?.libelle || '',
+                            value: e?.uid || e?.id || e?.idexpediteur || '',
+                        }))
+                        .filter((e: any) => e.label && e.value);
+                }
+            })
+            .catch(() => {
+                this.loadingExpediteur = false;
+            });
+    }
+
+    /**
+     * uid de l'expediteur d'un document repris en modification. Le serveur peut
+     * le rendre en simple uid ou dans un bloc, selon l'endpoint : les deux
+     * formes sont acceptees.
+     */
+    private uidExpediteur(doc: any): string {
+        const brut = doc?.expediteur_docs ?? doc?.dataexpediteur ?? doc?.data_expediteur
+            ?? doc?.idexpediteur ?? '';
+        if (!brut) return '';
+        return typeof brut === 'string' ? brut : (brut?.uid || brut?.id || '');
+    }
+
+    /**
+     * L'expediteur est exige des que le champ apparait, c'est-a-dire pour un
+     * type de courrier. Sur un autre type, le champ disparait : son validateur
+     * est retire et sa valeur videe, sinon un formulaire invisible bloquerait
+     * l'enregistrement.
+     */
+    private majExpediteurRequis(): void {
+        const champ = this.validationForm.get('expediteur_docs');
+        if (!champ) return;
+
+        if (this.estCourrier) {
+            champ.setValidators([Validators.required]);
+        } else {
+            champ.clearValidators();
+            if (champ.value) champ.setValue('');
+            champ.markAsUntouched();
+        }
+        champ.updateValueAndValidity({emitEvent: false});
+    }
+
+    /**
+     * Un type de document est-il choisi ? La section Metadonnees entiere en
+     * depend : proprietes du type, champs de courrier et attribution du
+     * document n'ont de sens qu'une fois le type connu.
+     */
+    get typeChoisi(): boolean {
+        return !!this.validationForm.value.idtype_docs;
+    }
+
     /** Le type de document selectionne est-il un courrier ? */
     get estCourrier(): boolean {
         return !!(this.ligneTypeOfDoc as any)?.is_courriers;
@@ -2450,7 +2639,11 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
         this.ligneTypeOfDoc = [];
         this.captureCible = null; // les champs sont reconstruits : plus rien à armer
 
-        if (!event.value) return Promise.resolve();
+        if (!event.value) {
+            // Plus de type : les champs de courrier disparaissent avec lui.
+            this.majExpediteurRequis();
+            return Promise.resolve();
+        }
 
         /* Le type peut être absent de la liste (série non résolue en
            modification) : sans garde, l'accès à dataPro casse l'écran. */
@@ -2474,10 +2667,16 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             );
         }
 
-        // Le champ « attend une reponse » ne vaut que pour les courriers
-        if (!this.estCourrier && this.validationForm.value.reponse_docs) {
-            this.validationForm.patchValue({reponse_docs: false});
+        // Les champs de courrier ne valent que pour un type `is_courriers`.
+        // En creation, la bascule part toujours decochee : elle doit etre un
+        // choix, jamais un reste du type precedent. En modification, la valeur
+        // du document fait foi et n'est pas touchee.
+        if (!this.isEdit || !this.estCourrier) {
+            if (this.validationForm.value.reponse_docs) {
+                this.validationForm.patchValue({reponse_docs: false});
+            }
         }
+        this.majExpediteurRequis();
 
         return this.showCatOrder('', event.value, '');
     }
@@ -2495,6 +2694,7 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             typeArchivage: 'courante',
             publishe: 0,
             reponse_docs: false,
+            expediteur_docs: '',
         });
         this.validationForm.markAsPristine();
         this.validationForm.markAsUntouched();
@@ -2531,6 +2731,15 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
     }
 
     submitForm() {
+
+        // Courrier : l'expediteur est obligatoire. Ce formulaire n'a pas de
+        // controle global de validite, d'ou cette garde explicite.
+        if (this.estCourrier && !this.validationForm.value.expediteur_docs) {
+            this.validationForm.get('expediteur_docs')?.markAsTouched();
+            this.toast.error("Veuillez sélectionner l'expéditeur du courrier.", 'Champ obligatoire');
+            document.getElementById('expediteur_docs')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+            return;
+        }
 
         if (this.validationForm.value.typeArchivage == "definitive") {
             if (!this.validationForm.value.idboites) {
@@ -2575,7 +2784,9 @@ export class CreerUnDocumentComponent implements OnInit, AfterViewInit, OnDestro
             "fulltexts_docs": "",
             "idproprietaire": 0,
             "sendmail": this.validationForm.value.sendmail || false,
-            "reponse_docs": this.estCourrier && !!this.validationForm.value.reponse_docs
+            "reponse_docs": this.estCourrier && !!this.validationForm.value.reponse_docs,
+            // uid de l'expediteur : porte par les courriers seulement
+            "expediteur_docs": this.estCourrier ? (this.validationForm.value.expediteur_docs || '') : ''
         }
         // Log d'action (construit avant reset du formulaire)
         const typeLabel = this.ligneTypeOfDoc?.libelle_type_docs

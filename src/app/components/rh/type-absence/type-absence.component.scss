@@ -551,11 +551,16 @@
    à cet écran : la largeur de chaque colonne, et leur somme.
 ═══════════════════════════════════════ */
 
-$col-type: 180px;
-$col-libelle: 320px;
-$col-duree: 120px;
-$col-date: 120px;
-$col-actions: 90px;
+// Largeurs serrées au plus juste : la somme ci-dessous est la largeur en deçà
+// de laquelle l'ascenseur horizontal apparaît. Chaque colonne tient son contenu
+// le plus long, et rien de plus.
+$col-type: 175px;
+// Colonne extensible : ce chiffre n'est que son minimum, elle prend le reste.
+$col-libelle: 260px;
+$col-duree: 110px;
+$col-date: 110px;
+// Un seul bouton de 28 px.
+$col-actions: 70px;
 
 :host {
   --tt-min-width: #{$col-type + $col-libelle + $col-duree + $col-date + $col-actions};
@@ -591,11 +596,11 @@ $col-actions: 90px;
 }
 
 @media (max-width: 767px) {
-  $m-type: 130px;
-  $m-libelle: 200px;
-  $m-duree: 90px;
-  $m-date: 100px;
-  $m-actions: 80px;
+  $m-type: 125px;
+  $m-libelle: 170px;
+  $m-duree: 85px;
+  $m-date: 95px;
+  $m-actions: 65px;
 
   :host {
     --tt-min-width: #{$m-type + $m-libelle + $m-duree + $m-date + $m-actions};

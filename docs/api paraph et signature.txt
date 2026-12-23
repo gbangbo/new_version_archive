@@ -3,49 +3,49 @@
 
 ### 5.1 Table `parapheur`
 
-| Colonne | Type | Remarque |
-|---|---|---|
-| `uid` | uuid | clé |
-| `imputation` | uuid | l'imputation clôturée |
-| `document_nom` | varchar | nom lisible du PDF |
-| `pdf_source` | varchar | URL du PDF figé, **jamais modifié** |
-| `pdf_courant` | varchar | URL de la dernière version tamponnée |
-| `sha256_source` | char(64) | empreinte du PDF figé |
-| `nombre_pages` | int | |
-| `statut` | enum | `BROUILLON`, `EN_COURS`, `TERMINE`, `REFUSE`, `ANNULE` |
-| `avec_paraphe` | bool | choix fait à la clôture |
-| `pages_paraphe` | json | tableau de numéros de page ; **vide = toutes** |
-| `ordre` | enum | `SEQUENTIEL`, `PARALLELE` |
-| `cree_par` | uuid | |
-| `cree_le` | timestamp | |
+ Colonne  Type  Remarque 
+---------
+ `uid`  uuid  clé 
+ `imputation`  uuid  l'imputation clôturée 
+ `document_nom`  varchar  nom lisible du PDF 
+ `pdf_source`  varchar  URL du PDF figé, **jamais modifié** 
+ `pdf_courant`  varchar  URL de la dernière version tamponnée 
+ `sha256_source`  char(64)  empreinte du PDF figé 
+ `nombre_pages`  int  
+ `statut`  enum  `BROUILLON`, `EN_COURS`, `TERMINE`, `REFUSE`, `ANNULE` 
+ `avec_paraphe`  bool  choix fait à la clôture 
+ `pages_paraphe`  json  tableau de numéros de page ; **vide = toutes** 
+ `ordre`  enum  `SEQUENTIEL`, `PARALLELE` 
+ `cree_par`  uuid  
+ `cree_le`  timestamp  
 
 ### 5.2 Table `parapheur_signataire`
 
-| Colonne | Type | Remarque |
-|---|---|---|
-| `uid` | uuid | |
-| `parapheur` | uuid | |
-| `compte` | uuid | compte de l'annuaire |
-| `role` | enum | `SIGNATAIRE`, `PARAPHEUR`, `VISA` |
-| `rang` | int | ordre de passage, à partir de 1 |
-| `statut` | enum | `EN_ATTENTE`, `PARAPHE`, `SIGNE`, `REFUSE` |
-| `motif_refus` | text | |
-| `date_action` | timestamp | **heure serveur**, jamais celle du poste |
-| `ip`, `user_agent` | varchar | trace probante |
-| `moyen` | enum | `SPECIMEN`, `TRACE`, `IMPORT` — comment le tracé a été produit |
-| `otp_valide` | bool | si l'OTP est exigé à la signature |
-| `sha256_avant`, `sha256_apres` | char(64) | chaîne d'intégrité |
+ Colonne  Type  Remarque 
+---------
+ `uid`  uuid  
+ `parapheur`  uuid  
+ `compte`  uuid  compte de l'annuaire 
+ `role`  enum  `SIGNATAIRE`, `PARAPHEUR`, `VISA` 
+ `rang`  int  ordre de passage, à partir de 1 
+ `statut`  enum  `EN_ATTENTE`, `PARAPHE`, `SIGNE`, `REFUSE` 
+ `motif_refus`  text  
+ `date_action`  timestamp  **heure serveur**, jamais celle du poste 
+ `ip`, `user_agent`  varchar  trace probante 
+ `moyen`  enum  `SPECIMEN`, `TRACE`, `IMPORT` — comment le tracé a été produit 
+ `otp_valide`  bool  si l'OTP est exigé à la signature 
+ `sha256_avant`, `sha256_apres`  char(64)  chaîne d'intégrité 
 
 ### 5.3 Table `parapheur_emplacement`
 
-| Colonne | Type | Remarque |
-|---|---|---|
-| `uid` | uuid | |
-| `parapheur` | uuid | |
-| `signataire` | uuid | à qui la place revient |
-| `type` | enum | `SIGNATURE`, `PARAPHE` |
-| `page` | int | à partir de 1 ; pour un paraphe, page de référence du gabarit |
-| `x`, `y`, `largeur`, `hauteur` | decimal(6,5) | **ratios de la page affichée, 0 à 1** |
+ Colonne  Type  Remarque 
+---------
+ `uid`  uuid  
+ `parapheur`  uuid  
+ `signataire`  uuid  à qui la place revient 
+ `type`  enum  `SIGNATURE`, `PARAPHE` 
+ `page`  int  à partir de 1 ; pour un paraphe, page de référence du gabarit 
+ `x`, `y`, `largeur`, `hauteur`  decimal(6,5)  **ratios de la page affichée, 0 à 1** 
 
 > **Ne jamais stocker de pixels.** Un emplacement posé à 150 % de zoom doit
 > retomber au même endroit à 50 %, sur un autre écran et dans le PDF produit.
@@ -53,12 +53,12 @@
 
 ### 5.4 Table `parapheur_specimen`
 
-| Colonne | Type |
-|---|---|
-| `compte` | uuid |
-| `type` | enum `SIGNATURE`, `PARAPHE` |
-| `image` | blob ou URL — PNG à fond transparent |
-| `maj_le` | timestamp |
+ Colonne  Type 
+------
+ `compte`  uuid 
+ `type`  enum `SIGNATURE`, `PARAPHE` 
+ `image`  blob ou URL — PNG à fond transparent 
+ `maj_le`  timestamp 
 
 ---
 
@@ -162,3 +162,72 @@ POST  api/:parapheurs/specimen     {"type": "SIGNATURE", "image": "data:image/pn
 ```
 
 ---
+## 7. CE QUE LE BACK A RÉELLEMENT LIVRÉ (2026-12-20)
+
+Le contrat des sections 5 et 6 n'a pas été retenu. Deux endpoints existent,
+rattachés à une **pièce jointe** et non à un circuit :
+
+```
+POST  api/:imputations/signataire     Enregistrer les signataires d'une pièce
+POST  api/:imputations/parapheur      Enregistrer les parapheurs d'une pièce
+```
+
+Même corps pour les deux, au tableau près :
+
+```json
+{
+  "imputation":   "<uid>",
+  "piece_jointe": "<uuid de la pièce>",
+  "action":       1,
+  "signataires": [                      // ou "parapheurs" pour l'autre endpoint
+    {
+      "uid":         "",                // vide à la création, le serveur numérote
+      "agent_uid":   "<uid du compte>", // obligatoire
+      "ordre":       1,
+      "statut":      "EN_ATTENTE",
+      "numero_page": 3,
+      "position_x":  0.08,
+      "position_y":  0.84,
+      "largeur":     0.26,
+      "hauteur":     0.085,
+      "image":       "data:image/png;base64,…"
+    }
+  ]
+}
+```
+
+`action` : 1 = ajouter, 2 = modifier, 3 = supprimer.
+
+### Ce qui change pour le front (appliqué dans `signature-serveur.ts`)
+
+1. **La place n'est plus une entité séparée** : chaque ligne porte sa position.
+   Un signataire n'a donc qu'UNE place par endpoint. Les paraphes passant par
+   l'autre appel, le cas courant (une signature + un paraphe) reste couvert.
+2. **Deux appels au lieu d'un**, à tenir cohérents.
+3. **Le circuit est attaché à une pièce, pas à un dossier.** Or chaque geste
+   republie le document et crée une pièce de plus : l'état complet est donc
+   réenregistré en `action = 1` sur la dernière pièce publiée, tracés compris.
+   Les `uid` de lignes sont volontairement omis à la création — ils
+   appartiennent aux lignes de la pièce précédente.
+
+### Les trois points à régler côté serveur
+
+1. **`api/:imputations/message` doit renvoyer l'uid de la pièce créée.**
+   Sans lui, `piece_jointe` ne peut pas être renseigné et les deux endpoints
+   sont inappelables. Le front ratisse aujourd'hui les formes plausibles
+   (`piece_jointe`, `pieces[]`, `fichiers[]`…) et prévient l'utilisateur
+   quand il ne trouve rien.
+2. **Valeurs admises de `statut`.** Le front envoie `EN_ATTENTE`, `PARAPHE`,
+   `SIGNE`, `REFUSE`. Si le serveur attend des entiers, le dire.
+3. **Aucun endpoint de LECTURE.** Tant qu'il n'existe pas, le dossier
+   continue de voyager dans les métadonnées du PDF : ces appels doublent
+   cette mémoire, ils ne la remplacent pas. Il manque au minimum
+   `GET api/:imputations/signataire?piece_jointe=<uid>`.
+
+La conversion .docx → PDF, elle, est **livrée** (22 décembre 2026) :
+`POST api/:imputations/convertir-word-pdf`, corps `{ uid_piece }`. C'est
+désormais cet endpoint que le front appelle à l'étape 1 de la clôture ;
+`api/:imputations/version-finale-pdf`, jamais construit, est abandonné.
+
+Reste non livré : le spécimen de signature, toujours cantonné au
+`localStorage` du poste.

@@ -134,7 +134,31 @@
                                                     <div class="ttc-path">
                                                         <span class="tt-path-text" [title]="node.path || ''">{{ node.path || '—' }}</span>
                                                     </div>
-                                                    <div class="ttc-rang">{{ node.rang ?? '—' }}</div>
+                                                    <div class="ttc-rang">
+                                                        <span class="rang-valeur">{{ node.rang ?? '—' }}</span>
+                                                        <!-- Réordonnancement rapide : un cran à la fois dans la fratrie.
+                                                             Réservé aux sous-menus (`level > 0`) : l'ordre des rubriques
+                                                             de premier niveau se règle par le champ Rang du popup.
+                                                             Masqué pendant une recherche, où le voisin affiché n'est
+                                                             pas forcément le voisin réel. -->
+                                                        <span class="rang-ordre" *ngIf="!searchValue && node.level > 0">
+                                                            <button class="rang-btn" type="button"
+                                                                    nz-tooltip nzTooltipTitle="Monter d'un cran"
+                                                                    nzTooltipPlacement="top"
+                                                                    [disabled]="!peutMonter(node) || !!reorderEnCours"
+                                                                    (click)="deplacer(node, -1); $event.stopPropagation()">
+                                                                <i class="fa-solid fa-chevron-up"></i>
+                                                            </button>
+                                                            <button class="rang-btn" type="button"
+                                                                    nz-tooltip nzTooltipTitle="Descendre d'un cran"
+                                                                    nzTooltipPlacement="top"
+                                                                    [disabled]="!peutDescendre(node) || !!reorderEnCours"
+                                                                    (click)="deplacer(node, 1); $event.stopPropagation()">
+                                                                <i class="fa-solid fa-chevron-down"></i>
+                                                            </button>
+                                                        </span>
+                                                        <span class="rang-spin" *ngIf="reorderEnCours === node.key"></span>
+                                                    </div>
                                                     <div class="ttc-auth">
                                                         <nz-tag [nzColor]="node.color">{{ node.auth }}</nz-tag>
                                                     </div>
@@ -181,7 +205,31 @@
                                                     <div class="ttc-path">
                                                         <span class="tt-path-text" [title]="node.path || ''">{{ node.path || '—' }}</span>
                                                     </div>
-                                                    <div class="ttc-rang">{{ node.rang ?? '—' }}</div>
+                                                    <div class="ttc-rang">
+                                                        <span class="rang-valeur">{{ node.rang ?? '—' }}</span>
+                                                        <!-- Réordonnancement rapide : un cran à la fois dans la fratrie.
+                                                             Réservé aux sous-menus (`level > 0`) : l'ordre des rubriques
+                                                             de premier niveau se règle par le champ Rang du popup.
+                                                             Masqué pendant une recherche, où le voisin affiché n'est
+                                                             pas forcément le voisin réel. -->
+                                                        <span class="rang-ordre" *ngIf="!searchValue && node.level > 0">
+                                                            <button class="rang-btn" type="button"
+                                                                    nz-tooltip nzTooltipTitle="Monter d'un cran"
+                                                                    nzTooltipPlacement="top"
+                                                                    [disabled]="!peutMonter(node) || !!reorderEnCours"
+                                                                    (click)="deplacer(node, -1); $event.stopPropagation()">
+                                                                <i class="fa-solid fa-chevron-up"></i>
+                                                            </button>
+                                                            <button class="rang-btn" type="button"
+                                                                    nz-tooltip nzTooltipTitle="Descendre d'un cran"
+                                                                    nzTooltipPlacement="top"
+                                                                    [disabled]="!peutDescendre(node) || !!reorderEnCours"
+                                                                    (click)="deplacer(node, 1); $event.stopPropagation()">
+                                                                <i class="fa-solid fa-chevron-down"></i>
+                                                            </button>
+                                                        </span>
+                                                        <span class="rang-spin" *ngIf="reorderEnCours === node.key"></span>
+                                                    </div>
                                                     <div class="ttc-auth">
                                                         <nz-tag [nzColor]="node.color">{{ node.auth }}</nz-tag>
                                                     </div>

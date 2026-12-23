@@ -104,9 +104,22 @@
                             }
 
                             @if (!doitParapher(ligneActive) && !doitSigner(ligneActive)) {
-                                <p class="sd-note">
-                                    Rien n'est attendu de {{ ligneActive.nom }} sur ce document.
-                                </p>
+                                @if (aSigne(ligneActive)) {
+                                    <p class="sd-note sd-note-ok">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        {{ pourAutrui ? ligneActive.nom + ' a' : 'Vous avez' }}
+                                        signé ce document{{ ligneActive.dateAction ? ' le ' + ligneActive.dateAction : '' }}.
+                                    </p>
+                                } @else if (aRefuse(ligneActive)) {
+                                    <p class="sd-note sd-note-ko">
+                                        <i class="fa-solid fa-ban"></i>
+                                        Refus déjà enregistré{{ ligneActive.motifRefus ? ' : ' + ligneActive.motifRefus : '' }}.
+                                    </p>
+                                } @else {
+                                    <p class="sd-note">
+                                        Rien n'est attendu de {{ ligneActive.nom }} sur ce document.
+                                    </p>
+                                }
                             }
                         </div>
                     }
@@ -145,8 +158,8 @@
                         }
                     </div>
 
-                    <!-- Refus -->
-                    @if (ligneActive && !termine) {
+                    <!-- Refus : seulement tant que le geste est en attente. -->
+                    @if (peutRefuser) {
                         <div class="sd-bloc">
                             @if (!refusOuvert) {
                                 <button type="button" class="sd-refus-lien" [disabled]="enCours"

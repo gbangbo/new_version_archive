@@ -16,9 +16,28 @@ import {
 import {
     couleurSignataire, DossierSignature, dossierVide, emplacementParapheParDefaut,
     emplacementsParDefaut, initialesDe, LigneSignataire, nouvelId, OrdreCircuit,
-    pagesAParapher, parapheurs, ROLE_LIBELLES, RoleSignataire, VERSION_FINALE_PDF_URL,
+    pagesAParapher, parapheurs, ROLE_LIBELLES, RoleSignataire, CONVERTIR_WORD_PDF_URL,
 } from '../../signature-api';
 import {produirePdfSigne} from '../../signature-pdf';
+import {
+    Occupation,
+    coinParaphe,
+    occupationPage,
+    ouvrirPourAnalyse,
+    pagesEchantillon,
+    ySignature,
+} from '../../zones-libres';
+import {
+    ACTION_AJOUT,
+    PARAPHEURS_PIECE_URL,
+    SIGNATAIRES_PIECE_URL,
+    lignesParapheurs,
+    payloadParapheurs,
+    payloadSignataires,
+    reponseOk,
+    uidPieceDepuisReponse,
+    uidsLignesDepuisReponse,
+} from '../../signature-serveur';
 
 /**
  * Assistant de clôture d'une imputation avec mise en signature.
@@ -153,6 +172,38 @@ export class ClotureSignatureModalComponent implements OnInit {
     }
 
     /**
+     * Uid de la pièce à convertir. `fichier.id` est l'identifiant d'affichage,
+     * qui n'est pas toujours l'uid attendu par l'API : on cherche donc l'uid
+     * dans la donnée brute avant de s'y rabattre.
+     */
+    private uidPieceDe(version: VersionPiece): string {
+        const brut = version.fichier.raw || {};
+        return String(
+            brut.uid_piece || brut.uid
+            || brut.piece_docs?.uid || brut.piece_jointe?.uid
+            || version.fichier.id || ''
+        );
+    }
+
+    /**
+     * Lien du PDF produit. La forme de la réponse n'étant pas documentée, on
+     * ratisse les emplacements plausibles plutôt que de parier sur un seul.
+     */
+    private lienPdfDepuisReponse(res: any): string {
+        const corps = res?.body?.data ?? res?.body ?? res;
+        if (typeof corps === 'string') return corps;
+        const candidats = [
+            corps?.url, corps?.fichier, corps?.lien, corps?.url_file_piece,
+            corps?.url_pdf, corps?.pdf, corps?.chemin,
+            corps?.piece_docs?.url_file_piece, corps?.data?.url, corps?.data?.fichier,
+        ];
+        for (const c of candidats) {
+            if (typeof c === 'string' && c.trim()) return c.trim();
+        }
+        return '';
+    }
+
+    /**
      * Obtient les octets du PDF de référence.
      *
      * Une pièce déjà au format PDF est prise telle quelle. Un document
@@ -183,17 +234,17 @@ export class ClotureSignatureModalComponent implements OnInit {
             }
 
             this.travail = 'Conversion du document en PDF…';
-            const url = VERSION_FINALE_PDF_URL
-                + '?imputation=' + encodeURIComponent(this.imputation?.uid || '')
-                + '&piece=' + encodeURIComponent(version.fichier.id);
+            // Contrat : POST api/:imputations/convertir-word-pdf { uid_piece }.
+            const uidPiece = this.uidPieceDe(version);
+            if (!uidPiece) throw new Error('piece');
 
-            const res: any = await this.httService.postData(url, {
-                imputation: this.imputation?.uid || '',
-                piece: version.fichier.id,
-                url: version.fichier.url,
-            }, this.users?.access_token || '').toPromise();
+            const res: any = await this.httService.postData(
+                CONVERTIR_WORD_PDF_URL,
+                {uid_piece: uidPiece},
+                this.users?.access_token || ''
+            ).toPromise();
 
-            const lien = res?.body?.data?.url || res?.body?.data?.fichier || '';
+            const lien = this.lienPdfDepuisReponse(res);
             if (!(res?.body?.status || res?.body?.success) || !lien) {
                 throw new Error('conversion');
             }
@@ -204,8 +255,8 @@ export class ClotureSignatureModalComponent implements OnInit {
         } catch {
             this.erreur = (version.fichier.extension || '').toLowerCase() === 'pdf'
                 ? "Ce document n'a pas pu être récupéré. Vérifiez qu'il est toujours disponible."
-                : "La conversion en PDF n'est pas encore disponible côté serveur. "
-                + 'En attendant, déposez la version finale au format PDF dans le fil, '
+                : "La conversion de ce document en PDF a échoué. Réessayez ; "
+                + 'si cela persiste, déposez la version finale au format PDF dans le fil, '
                 + 'puis relancez la clôture.';
             return false;
         } finally {
@@ -385,6 +436,36 @@ export class ClotureSignatureModalComponent implements OnInit {
             .sort((a, b) => a - b);
     }
 
+    /**
+     * L'analyse du contenu des pages n'a lieu qu'une fois : elle est longue,
+     * et `preparerEmplacements()` est rappelé à chaque entrée sur l'étape.
+     */
+    private zonesAnalysees = false;
+
+    /**
+     * La personne qui clôture a-t-elle vérifié les emplacements ?
+     *
+     * Exigé avant de valider : c'est la DERNIÈRE occasion de corriger un
+     * cadre. Une fois le document mis à la signature, les places ne bougent
+     * plus — les déplacer après coup supposerait d'effacer ce qui est déjà
+     * dessiné dans la page, donc de détruire ce qui se trouve dessous.
+     */
+    placementsVerifies = false;
+
+    /** Page que l'atelier doit afficher, quand on y conduit l'utilisateur. */
+    pageDemandee: number | null = null;
+
+    /** Conduit l'atelier sur la page qui porte les signatures. */
+    voirPageSignatures(): void {
+        const place = this.dossier.emplacements.find(e => e.type === 'SIGNATURE');
+        this.pageDemandee = place?.page || this.dossier.nombrePages || 1;
+    }
+
+    /** Conduit l'atelier sur la première page à parapher. */
+    voirPageParaphes(): void {
+        this.pageDemandee = pagesAParapher(this.dossier)[0] || 1;
+    }
+
     get nombrePagesParaphees(): number {
         return pagesAParapher(this.dossier).length;
     }
@@ -439,11 +520,92 @@ export class ClotureSignatureModalComponent implements OnInit {
             this.dossier.emplacements = this.dossier.emplacements
                 .filter(e => e.type !== 'PARAPHE' || valides.has(e.signataire));
         }
+
+        // Les places sortent d'un calcul géométrique qui ignore le contenu de
+        // la page. On les déplace ensuite vers un espace réellement vide.
+        this.ajusterAuxZonesLibres();
+    }
+
+    /**
+     * Déplace les places par défaut hors du texte.
+     *
+     * Volontairement lancé SANS attendre : la lecture du contenu prend un
+     * instant, et l'étape doit s'afficher tout de suite. Les cadres se
+     * repositionnent sous les yeux de l'émetteur, qui peut de toute façon
+     * les déplacer à la main. Un échec laisse le placement géométrique en
+     * place — mieux vaut une place mal posée que pas de place du tout.
+     */
+    private async ajusterAuxZonesLibres(): Promise<void> {
+        if (!this.pdfSource || this.zonesAnalysees) return;
+        this.zonesAnalysees = true;
+
+        try {
+            const pdf = await ouvrirPourAnalyse(this.pdfSource);
+
+            // ── Signatures : au plus bas de leur page, sous le contenu ──
+            const signatures = this.dossier.emplacements.filter(e => e.type === 'SIGNATURE');
+            if (signatures.length) {
+                const parPage = new Map<number, typeof signatures>();
+                signatures.forEach(e => {
+                    const liste = parPage.get(e.page) || [];
+                    liste.push(e);
+                    parPage.set(e.page, liste);
+                });
+
+                for (const [numero, places] of parPage) {
+                    const occ = await occupationPage(pdf, numero);
+                    if (!occ) continue;
+                    // Même hauteur pour toutes : des cartouches en escalier
+                    // seraient illisibles.
+                    const hauteur = Math.max(...places.map(p => p.hauteur));
+                    const colonnes = places.map(p => ({x: p.x, largeur: p.largeur}));
+                    const y = ySignature(occ, colonnes, hauteur);
+                    if (y === null) continue;
+                    places.forEach(p => p.y = y);
+                }
+            }
+
+            // ── Paraphes : un coin de marge libre sur le plus de pages ──
+            const paraphes = this.dossier.emplacements.filter(e => e.type === 'PARAPHE');
+            if (paraphes.length) {
+                const pages = pagesEchantillon(pagesAParapher(this.dossier));
+                const occupations: Occupation[] = [];
+                for (const numero of pages) {
+                    const occ = await occupationPage(pdf, numero);
+                    if (occ) occupations.push(occ);
+                }
+
+                const largeur = Math.max(...paraphes.map(p => p.largeur));
+                const hauteur = Math.max(...paraphes.map(p => p.hauteur));
+                const coin = coinParaphe(occupations, largeur, hauteur);
+
+                if (coin) {
+                    // Les parapheurs s'alignent depuis ce coin, sans se toucher.
+                    const versLaGauche = coin.x > 0.5;
+                    paraphes.forEach((p, i) => {
+                        const decalage = i * (largeur + 0.012);
+                        p.x = versLaGauche
+                            ? Math.max(0.02, coin.x - decalage)
+                            : Math.min(1 - largeur - 0.02, coin.x + decalage);
+                        p.y = coin.y;
+                    });
+                }
+            }
+
+        } catch (err) {
+            console.log('zones libres ==> analyse impossible', err);
+        }
     }
 
     /** Ramène toutes les places au placement par défaut. */
     reinitialiserPlaces(): void {
+        // Replacer, c'est annuler la vérification : ce n'est plus la même
+        // disposition que celle qui a été regardée.
+        this.placementsVerifies = false;
         this.dossier.emplacements = [];
+        // Réinitialiser, c'est aussi redemander l'évitement du texte : sans
+        // cela, le bouton rendrait des places posées à l'aveugle.
+        this.zonesAnalysees = false;
         this.preparerEmplacements();
     }
 
@@ -532,7 +694,10 @@ export class ClotureSignatureModalComponent implements OnInit {
             const octets = await produirePdfSigne(this.pdfSource.slice(), this.dossier);
 
             this.travail = 'Publication dans la conversation…';
-            await this.publier(octets);
+            const piece = await this.publier(octets);
+
+            this.travail = 'Enregistrement du circuit de signature…';
+            await this.enregistrerCircuit(piece);
 
             this.travail = "Clôture de l'imputation…";
             await this.cloturer();
@@ -551,7 +716,7 @@ export class ClotureSignatureModalComponent implements OnInit {
         }
     }
 
-    private async publier(octets: Uint8Array): Promise<void> {
+    private async publier(octets: Uint8Array): Promise<string> {
         const noms = this.dossier.signataires
             .filter(s => s.role !== 'VISA')
             .map(s => s.nom)
@@ -581,6 +746,83 @@ export class ClotureSignatureModalComponent implements OnInit {
         if (!(res?.body?.status || res?.body?.success)) {
             throw new Error(res?.body?.message || "Le document n'a pas pu être publié dans le fil.");
         }
+
+        // La pièce qui vient de naître est l'ancre du circuit côté serveur.
+        console.log('imputations/message ==> reponse', res?.body?.data);
+        return uidPieceDepuisReponse(res);
+    }
+
+    /**
+     * Enregistre le circuit sur le serveur.
+     *
+     * Deux appels, parce que le back tient les signataires et les parapheurs
+     * séparément. L'échec n'interrompt PAS la clôture : le dossier voyage
+     * aussi dans le PDF, donc le circuit reste praticable même si cet
+     * enregistrement a manqué. Il est simplement signalé.
+     */
+    private async enregistrerCircuit(piece: string): Promise<void> {
+        if (!piece) {
+            console.log('circuit ==> piece_jointe introuvable dans la reponse du message');
+            this.toast.warning(
+                "Le document est publié, mais le serveur n'a pas renvoyé la pièce : "
+                + 'le circuit reste porté par le PDF seul.',
+                'Circuit non enregistré'
+            );
+            return;
+        }
+
+        this.dossier.piece = piece;
+        const jeton = this.users?.access_token || '';
+
+        try {
+            const res: any = await this.httService
+                .postData(SIGNATAIRES_PIECE_URL,
+                    payloadSignataires(this.dossier, piece, ACTION_AJOUT), jeton)
+                .toPromise();
+            console.log('imputations/signataire ==> reponse', res?.body);
+            if (!reponseOk(res)) {
+                throw new Error(res?.body?.message || 'Refus du serveur.');
+            }
+            this.reporterUids(uidsLignesDepuisReponse(res), 'SIGNATURE');
+
+            if (lignesParapheurs(this.dossier).length) {
+                const resP: any = await this.httService
+                    .postData(PARAPHEURS_PIECE_URL,
+                        payloadParapheurs(this.dossier, piece, ACTION_AJOUT), jeton)
+                    .toPromise();
+                console.log('imputations/parapheur ==> reponse', resP?.body);
+                if (!reponseOk(resP)) {
+                    throw new Error(resP?.body?.message || 'Refus du serveur.');
+                }
+                this.reporterUids(uidsLignesDepuisReponse(resP), 'PARAPHE');
+            }
+
+        } catch (err: any) {
+            console.log('circuit ==> erreur', err);
+            this.toast.warning(
+                "Le document est publié, mais l'enregistrement du circuit a échoué : "
+                + (err?.message || '') + ' Les signatures restent possibles.',
+                'Circuit non enregistré'
+            );
+        }
+    }
+
+    /**
+     * Range les uid rendus par le serveur en face des lignes, dans l'ordre
+     * d'envoi — c'est le seul appariement dont on dispose, le serveur ne
+     * renvoyant pas l'identifiant local.
+     */
+    private reporterUids(uids: string[], type: 'SIGNATURE' | 'PARAPHE'): void {
+        if (!uids.length) return;
+        const concernees = type === 'SIGNATURE'
+            ? this.dossier.signataires.filter(s => s.role !== 'PARAPHEUR')
+            : this.dossier.signataires.filter(s => s.role === 'SIGNATAIRE' || s.role === 'PARAPHEUR');
+
+        concernees.forEach((ligne, i) => {
+            if (!uids[i]) return;
+            if (type === 'SIGNATURE') ligne.uidServeur = uids[i];
+            else ligne.uidServeurParaphe = uids[i];
+        });
     }
 
     /**

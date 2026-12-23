@@ -358,6 +358,12 @@ export const menuItems: Menu[] =
                     title: 'Valider',
                     type: 'link',
                     id: 'general-widgets'
+                },
+                {
+                    path: '/rh/planification',
+                    title: 'Planification',
+                    type: 'link',
+                    id: 'general-widgets'
                 }
             ],
         },
@@ -521,6 +527,11 @@ export const menuItems: Menu[] =
                 {
                     path: '/records-management/consigne-priorite',
                     title: 'Consigne & Priorité',
+                    type: 'link'
+                },
+                {
+                    path: '/records-management/expediteur',
+                    title: 'Expéd. des courriers',
                     type: 'link'
                 },
                 // {

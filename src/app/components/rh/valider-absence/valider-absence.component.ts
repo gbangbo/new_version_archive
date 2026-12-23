@@ -9,10 +9,12 @@ import moment from "moment";
 import {NzInputModule} from "ng-zorro-antd/input";
 import {NzIconModule} from "ng-zorro-antd/icon";
 import {NzTagModule} from "ng-zorro-antd/tag";
+import {NzSelectModule} from "ng-zorro-antd/select";
 import {NzTooltipDirective} from 'ng-zorro-antd/tooltip';
 import {NzMessageService} from 'ng-zorro-antd/message';
 import Swal from 'sweetalert2';
 import {FeatherIconComponent} from "../../../shared/components/ui/feather-icon/feather-icon.component";
+import {DetailModalComponent} from "../absence/detail-modal/detail-modal.component";
 
 
 interface RowData {
@@ -25,9 +27,21 @@ interface RowData {
     lib_agent_absence: string;
     lib_agent_remplacant: string;
     isEnable: boolean;
+    // Vide quand la demande peut être validée ; sinon la phrase de l'infobulle.
+    raisonBlocage: string;
+    validable: boolean;
+    // Vrai quand le motif dépasse les deux lignes affichées : le bouton « Détail » apparaît.
+    motifTronque: boolean;
+    // État de la demande, qui donne sa couleur à la pastille de durée.
+    joursEtat: 'inconnu' | 'termine' | 'normal';
+    // Repris du popup de détail, commun avec l'écran `rh/absence`.
+    statut_absence_lib: string;
+    statut_absence_color: string;
     // champs bruts pour le payload API
     _date_debut: string;
     _date_fin: string;
+    _date_reprise?: string;
+    _annee_absence?: string;
     _idagent: string;
     _idremplacant: string;
     _idtype: string;
@@ -47,9 +61,11 @@ interface RowData {
         NzInputModule,
         NzIconModule,
         NzTagModule,
+        NzSelectModule,
         NzTooltipDirective,
         FormsModule,
         FeatherIconComponent,
+        DetailModalComponent,
     ],
     templateUrl: './valider-absence.component.html',
     styleUrl: './valider-absence.component.scss',
@@ -60,6 +76,28 @@ export class ValiderAbsenceComponent implements OnInit, AfterViewInit {
     private users: any = [];
     isloading = false;
     searchValue = '';
+
+    // Popup de détail (lecture seule), partagé avec l'écran `rh/absence`.
+    detailOpen: boolean = false;
+    detailLigne: any = {};
+
+    /**
+     * Au-delà de ce nombre de caractères, le motif ne tient plus dans les deux
+     * lignes affichées par la cellule (colonne de 190 px, police 12 px).
+     * Approximation volontaire : mesurer chaque cellule imposerait un
+     * ResizeObserver par ligne pour un bouton qui ne gêne pas s'il apparaît tôt.
+     */
+    private static readonly MOTIF_DEUX_LIGNES = 55;
+
+    ouvrirDetail(row: any) {
+        this.detailLigne = row || {};
+        this.detailOpen = true;
+    }
+
+    fermerDetail() {
+        this.detailOpen = false;
+        this.detailLigne = {};
+    }
 
     filteredData: RowData[] = [];
     private dataBenef: RowData[] = [];
@@ -238,9 +276,17 @@ export class ValiderAbsenceComponent implements OnInit, AfterViewInit {
                 if (res.body.status) {
                     console.log("res.body.data ==", res.body.data)
                     this.dataBenef = res.body.data.map((e: any) => {
+                        // `date_fin` est devenue facultative côté API : sans elle,
+                        // ni période fermée ni décompte (`moment(null)` = « Invalid date »).
                         const debut = moment(e?.date_debut);
-                        const fin = moment(e?.date_fin);
-                        const nbJ = fin.diff(debut, 'days') + 1;
+                        const fin = e?.date_fin ? moment(e.date_fin) : null;
+                        const reprise = e?.date_reprise ? moment(e.date_reprise) : null;
+                        const nbJ = fin ? fin.diff(debut, 'days') + 1 : null;
+                        // Une période déjà échue ne se valide plus : la phrase sert
+                        // d'infobulle sur le bouton, qui reste cliquable pour la porter.
+                        const raisonBlocage = nbJ !== null && nbJ <= 0
+                            ? "Période échue : l'absence ne peut plus être validée."
+                            : '';
                         return {
                             ...e,
                             // champs d'affichage
@@ -248,14 +294,31 @@ export class ValiderAbsenceComponent implements OnInit, AfterViewInit {
                             lib_agent_absence: `${e?.data_agent_absence?.datapersonnel?.nom ?? ''} ${e?.data_agent_absence?.datapersonnel?.prenom ?? ''}`.trim(),
                             lib_agent_remplacant: `${e?.data_remplacant_absence?.datapersonnel?.nom ?? ''} ${e?.data_remplacant_absence?.datapersonnel?.prenom ?? ''}`.trim(),
                             date_debut: debut.format('DD-MM-YYYY'),
-                            date_fin: fin.format('DD-MM-YYYY'),
-                            periode: `${debut.format('DD-MM-YYYY')} au ${fin.format('DD-MM-YYYY')}`,
-                            nbreJourRestant: `${nbJ < 0 ? 'Terminé' : nbJ} jour${nbJ > 1 ? 's' : ''}`,
-                            color: nbJ <= 0 ? '#f50' : '#87d068',
-                            isEnable: nbJ <= 0,
+                            date_fin: fin ? fin.format('DD-MM-YYYY') : '',
+                            date_reprise: reprise ? reprise.format('DD-MM-YYYY') : '',
+                            periode: fin
+                                ? `${debut.format('DD-MM-YYYY')} au ${fin.format('DD-MM-YYYY')}`
+                                : `à partir du ${debut.format('DD-MM-YYYY')}`,
+                            // Libellé court : la colonne Durée est étroite, et
+                            // l'en-tête dit déjà qu'il s'agit d'une durée.
+                            nbreJourRestant: nbJ === null
+                                ? 'Non fixée'
+                                : `${nbJ < 0 ? 'Terminé' : nbJ} jour${nbJ > 1 ? 's' : ''}`,
+                            color: nbJ !== null && nbJ <= 0 ? '#f50' : '#87d068',
+                            isEnable: !!raisonBlocage,
+                            raisonBlocage,
+                            validable: !raisonBlocage,
+                            motifTronque: `${e?.motif_absence || ''}`.length > ValiderAbsenceComponent.MOTIF_DEUX_LIGNES,
+                            joursEtat: nbJ === null ? 'inconnu' : (nbJ <= 0 ? 'termine' : 'normal'),
+                            // L'écran ne liste que les demandes en instruction : le popup
+                            // de détail, partagé avec `rh/absence`, attend ces deux champs.
+                            statut_absence_lib: 'En cours',
+                            statut_absence_color: '#faad14',
                             // champs bruts pour le payload (avant écrasement)
                             _date_debut: e?.date_debut,
                             _date_fin: e?.date_fin,
+                            _date_reprise: e?.date_reprise,
+                            _annee_absence: e?.annee_absence,
                             _idagent: e?.data_agent_absence?.uid ?? e?.idagent_en_absence ?? '',
                             _idremplacant: e?.data_remplacant_absence?.uid ?? e?.idremplacant_absence ?? '',
                             _idtype: e?.datatype_absence?.uid ?? e?.idtype_absence ?? '',
@@ -297,6 +360,9 @@ export class ValiderAbsenceComponent implements OnInit, AfterViewInit {
     // ── Actions API ───────────────────────────────────────────
 
     valider(row: RowData): void {
+        // Garde défensive : le bouton est déjà grisé, mais rien ne doit lancer
+        // la validation d'une demande figée.
+        if (row?.raisonBlocage) return;
         Swal.fire({
             title: 'Confirmer la validation',
             html: `Voulez-vous valider l'absence de <strong>${row.lib_agent_absence}</strong> ?`,
@@ -348,7 +414,11 @@ export class ValiderAbsenceComponent implements OnInit, AfterViewInit {
             "type_absence": row.datatype_absence.uid,
             "motif_absence": row.motif_absence,
             "date_debut": row._date_debut,
-            "date_fin": row._date_fin
+            // Le serveur reçoit l'enregistrement entier : sans ces deux champs,
+            // valider une absence effacerait la date de reprise calculée.
+            "date_fin": row._date_fin || '',
+            "date_reprise": row._date_reprise || '',
+            "annee_absence": row._annee_absence || ''
         }
 
         console.log("payload 1 =   ", payload)

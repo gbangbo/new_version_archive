@@ -1,0 +1,208 @@
+@use '../../popup-flash';
+
+// Report d'une planification dans les absences : meme habillage que le popup
+// de planification (rh/planification/add-modal), en trois etapes.
+
+/* ── Decoupe en etapes ── */
+
+.fi-steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px 0; /* aligne sur le padding de .fi-body */
+}
+
+.fi-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  background: #fff;
+  color: #6b7280;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all .15s ease;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+  }
+
+  &.is-active {
+    border-color: rgba(0, 54, 110, 0.9);
+    background: rgba(0, 54, 110, 0.06);
+    color: rgba(0, 54, 110, 0.95);
+  }
+
+  &.is-done {
+    border-color: #bbf7d0;
+    color: #15803d;
+  }
+}
+
+.fi-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #e5e7eb;
+  color: #4b5563;
+  font-size: 12px;
+
+  .is-active & {
+    background: rgba(0, 54, 110, 0.95);
+    color: #fff;
+  }
+
+  .is-done & {
+    background: #16a34a;
+    color: #fff;
+  }
+}
+
+.fi-step-sep {
+  flex: 1;
+  height: 1px;
+  background: #e5e7eb;
+}
+
+/* Masquee, pas detruite : les champs gardent leur etat d'un pas a l'autre. */
+.fi-step-bloc--off {
+  display: none;
+}
+
+/* ── Recapitulatif : ce qui est deja decide, en lecture ── */
+
+.fi-recap {
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  background: #f9fafb;
+  overflow: hidden;
+}
+
+.fi-recap-titre {
+  padding: 9px 14px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f3f4f6;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: #4b5563;
+}
+
+.fi-recap-ligne {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 9px 14px;
+
+  & + .fi-recap-ligne {
+    border-top: 1px solid #eef1f5;
+  }
+}
+
+/* Un motif tient rarement sur une ligne : il passe dessous. En colonne, le
+   `flex-basis` du libelle vaut une HAUTEUR : sans ce rappel, il reservait
+   150 px de vide entre le libelle et le motif. */
+.fi-recap-ligne--bloc {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+
+  .fi-recap-label,
+  .fi-recap-valeur {
+    flex: 0 0 auto;
+  }
+}
+
+.fi-recap-label {
+  flex: 0 0 150px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.fi-recap-valeur {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #1f2937;
+  word-break: break-word;
+}
+
+.fi-recap-fort {
+  font-weight: 700;
+}
+
+/* ── Notes ── */
+
+.fi-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  background: #f8fafc;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+
+  i {
+    margin-top: 1px;
+    font-size: 13px;
+    color: #94a3b8;
+  }
+}
+
+/* Planification incomplete : le report ne peut pas partir. */
+.fi-note-ko {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+
+  i { color: #dc2626; }
+}
+
+/* Dernier avertissement avant l'envoi. */
+.fi-note-avis {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+
+  i { color: #d97706; }
+}
+
+/* Ce qui est propose plutot que calcule par le serveur. */
+.fi-calc-tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: #eef2ff;
+  color: rgba(0, 54, 110, 0.85);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.fi-calc-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6b7280;
+}
+
+textarea.form-control {
+  resize: vertical;
+  min-height: 78px;
+}

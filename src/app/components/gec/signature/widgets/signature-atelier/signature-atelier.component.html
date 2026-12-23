@@ -4,25 +4,25 @@
         <div class="at-pages">
             <button type="button" class="at-ico" [disabled]="page <= 1" (click)="allerA(page - 1)"
                     title="Page précédente">
-                <i class="fa-solid fa-chevron-left"></i>
+                <svg class="at-ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <span class="at-compteur">Page {{ page }} / {{ totalPages || '—' }}</span>
             <button type="button" class="at-ico" [disabled]="page >= totalPages" (click)="allerA(page + 1)"
                     title="Page suivante">
-                <i class="fa-solid fa-chevron-right"></i>
+                <svg class="at-ic" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
             </button>
             @if (pageParaphee) {
-                <span class="at-marque"><i class="fa-solid fa-pen-fancy"></i> page à parapher</span>
+                <span class="at-marque"><svg class="at-ic" viewBox="0 0 24 24"><path d="M3 15c2.5-6 4.2 3.5 6.6-1.7C11.6 9 12.4 5 10.6 4.6 8.4 4.1 9.3 14.6 13 16c2.4.9 3.4-1.4 5-2"/><path d="M4 20h16"/></svg> page à parapher</span>
             }
         </div>
 
         <div class="at-zooms">
             <button type="button" class="at-ico" (click)="changerZoom(-0.2)" title="Réduire">
-                <i class="fa-solid fa-magnifying-glass-minus"></i>
+                <svg class="at-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-3.9-3.9"/><path d="M8 11h6"/></svg>
             </button>
             <span class="at-compteur">{{ (zoom * 100) | number:'1.0-0' }} %</span>
             <button type="button" class="at-ico" (click)="changerZoom(0.2)" title="Agrandir">
-                <i class="fa-solid fa-magnifying-glass-plus"></i>
+                <svg class="at-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-3.9-3.9"/><path d="M8 11h6"/><path d="M11 8v6"/></svg>
             </button>
         </div>
     </div>
@@ -36,6 +36,7 @@
              positionnés en pourcentage de cette surface, donc ils suivent
              le zoom et le changement de page sans recalcul. -->
         <div class="at-feuille"
+             [class.at-feuille-ajustee]="zoom <= 1"
              [style.width.px]="largeurRendue"
              [style.height.px]="hauteurRendue"
              (pointermove)="poursuivreGeste($event)"
@@ -48,16 +49,17 @@
                 <div class="at-place"
                      [class.at-place-paraphe]="place.type === 'PARAPHE'"
                      [class.at-place-remplie]="remplie(place)"
-                     [class.at-place-mienne]="aMoi(place)"
+                     [class.at-place-incrustee]="incrustee(place)"
+                     [class.at-place-mienne]="aMoi(place) && !remplie(place)"
                      [class.at-place-signable]="mode === 'signature' && !remplie(place)"
                      [ngStyle]="styleDe(place)"
-                     [title]="libelleDe(place)"
+                     [title]="remplie(place) ? libelleDe(place) + ' — signé' : libelleDe(place)"
                      (click)="surClic(place)"
                      (pointerdown)="commencerGeste($event, place, 'deplacer')">
 
                     @if (traceDe(place)) {
                         <img class="at-trace" [src]="traceDe(place)" [alt]="libelleDe(place)"/>
-                    } @else {
+                    } @else if (!remplie(place)) {
                         <span class="at-etiquette">
                             @if (place.type === 'PARAPHE') {
                                 <i class="fa-solid fa-pen-fancy"></i>
@@ -65,6 +67,14 @@
                                 <i class="fa-solid fa-pen-nib"></i>
                             }
                             {{ libelleDe(place) }}
+                        </span>
+                    }
+
+                    <!-- Zone signée : la pastille dit l'état sans rien recouvrir,
+                         la signature est déjà dans la page en dessous. -->
+                    @if (remplie(place)) {
+                        <span class="at-vu" title="Signé">
+                            <i class="fa-solid fa-check"></i>
                         </span>
                     }
 

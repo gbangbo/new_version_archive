@@ -264,18 +264,24 @@ async function dessinerParaphe(
     const bloc = blocSurLaPage(repere, emp);
     const appose = !!(qui.traceParaphe || qui.trace);
 
-    page.drawRectangle({
-        ...bloc.ancre,
-        width: bloc.largeur,
-        height: bloc.hauteur,
-        rotate: bloc.rotation,
-        borderWidth: 0.6,
-        borderColor: appose ? TRAIT : TRAIT_ATTENTE,
-        color: appose ? undefined : FOND_ATTENTE,
-        opacity: appose ? undefined : 0.85,
-    });
-
-    if (!appose) return;
+    // Tant que la place est libre, le cadre sert à montrer où le paraphe
+    // tombera. Une fois posé, **aucun cadre** : un paraphe se trace à même la
+    // page, et sur un document de 82 pages un rectangle par page se voit plus
+    // que le paraphe lui-même. Les signatures, elles, gardent leur cartouche :
+    // il porte le nom, la qualité et la date, qui ont besoin d'une bordure.
+    if (!appose) {
+        page.drawRectangle({
+            ...bloc.ancre,
+            width: bloc.largeur,
+            height: bloc.hauteur,
+            rotate: bloc.rotation,
+            borderWidth: 0.6,
+            borderColor: TRAIT_ATTENTE,
+            color: FOND_ATTENTE,
+            opacity: 0.85,
+        });
+        return;
+    }
 
     const image = await integrerTrace(pdf, qui.traceParaphe || qui.trace);
     const pad = bloc.hauteur * 0.14;
@@ -416,12 +422,17 @@ export async function produirePdfSigne(
     const pages = pdf.getPages();
     const parId = new Map(dossier.signataires.map(s => [s.id, s]));
 
-    // Signatures : une place, une page.
+    // Signatures : une place, une page. Seules les places DÉJÀ remplies sont
+    // dessinées. Un cartouche vide incrusté dans le document interdirait de
+    // déplacer la place ensuite : l'effacer reviendrait à passer un aplat
+    // blanc sur ce qui se trouve dessous — pied de page, mentions, tableau.
+    // Les places à remplir restent donc portées par le dossier, et l'écran
+    // de signature les affiche.
     for (const emp of dossier.emplacements) {
         if (emp.type !== 'SIGNATURE') continue;
         const page = pages[emp.page - 1];
         const qui = parId.get(emp.signataire);
-        if (!page || !qui) continue;
+        if (!page || !qui || !qui.trace) continue;
         await dessinerSignature(pdf, page, repereDeLaPage(page), emp, qui, polices);
     }
 
@@ -436,12 +447,34 @@ export async function produirePdfSigne(
             const repere = repereDeLaPage(page);
             for (const gabarit of gabarits) {
                 const qui = parId.get(gabarit.signataire);
-                if (!qui) continue;
+                if (!qui || !(qui.traceParaphe || qui.trace)) continue;
                 await dessinerParaphe(pdf, page, repere, {...gabarit, page: numero}, qui, polices);
             }
         }
     }
 
+    ecrireDossierDansPdf(pdf, dossier);
+    return pdf.save();
+}
+
+/**
+ * Déplace des places déjà réservées sur un document publié.
+ *
+ * Les cartouches vides ont été DESSINÉS dans le PDF à la clôture : déplacer
+ * une place dans le dossier ne les efface pas. On recouvre donc les anciennes
+ * positions d'un aplat blanc avant de redessiner aux nouvelles — c'est la
+ * même mesure que pour apposer un tracé, et elle tient parce que les places
+ * sont posées dans des zones vides.
+ *
+ * `anciennes` décrit les places TELLES QU'ELLES ÉTAIENT ; `dossier` porte
+ * déjà les nouvelles coordonnées.
+ */
+export async function deplacerPlaces(
+    source: ArrayBuffer | Uint8Array,
+    _anciennes: EmplacementSignature[],
+    dossier: DossierSignature
+): Promise<Uint8Array> {
+    const pdf = await PDFDocument.load(source, {ignoreEncryption: true});
     ecrireDossierDansPdf(pdf, dossier);
     return pdf.save();
 }
